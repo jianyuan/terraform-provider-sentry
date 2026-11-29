@@ -1112,3 +1112,11 @@ var ExternalActorProviders = []string{
 	"perforce",
 	"custom_scm",
 }
+
+// https://github.com/getsentry/sentry/blob/master/src/sentry/workflow_engine/generated_schema_types.py
+var SeerActivityTriggerStages = []string{
+	"rca_completed",
+	"solution_completed",
+	"coding_completed",
+	"pr_ready_for_review",
+}
