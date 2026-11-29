@@ -5501,20 +5501,20 @@ func (t *OrganizationWorkflowTriggerCondition_Comparison) MergeOrganizationWorkf
 // AsOrganizationWorkflowTriggerConditionComparison2 returns the union data inside the OrganizationWorkflowTriggerCondition_Comparison as a OrganizationWorkflowTriggerConditionComparison2
 func (t OrganizationWorkflowTriggerCondition_Comparison) AsOrganizationWorkflowTriggerConditionComparison2() (OrganizationWorkflowTriggerConditionComparison2, error) {
 	var body OrganizationWorkflowTriggerConditionComparison2
-	err := json.Unmarshal(t.union, &body)
+	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
 // FromOrganizationWorkflowTriggerConditionComparison2 overwrites any union data inside the OrganizationWorkflowTriggerCondition_Comparison as the provided OrganizationWorkflowTriggerConditionComparison2
 func (t *OrganizationWorkflowTriggerCondition_Comparison) FromOrganizationWorkflowTriggerConditionComparison2(v OrganizationWorkflowTriggerConditionComparison2) error {
-	b, err := json.Marshal(v)
+	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
 // MergeOrganizationWorkflowTriggerConditionComparison2 performs a merge with any union data inside the OrganizationWorkflowTriggerCondition_Comparison, using the provided OrganizationWorkflowTriggerConditionComparison2
 func (t *OrganizationWorkflowTriggerCondition_Comparison) MergeOrganizationWorkflowTriggerConditionComparison2(v OrganizationWorkflowTriggerConditionComparison2) error {
-	b, err := json.Marshal(v)
+	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
