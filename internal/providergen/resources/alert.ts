@@ -267,7 +267,7 @@ export default {
               elementType: "string",
               description: "The Seer stages that trigger the alert.",
               computedOptionalRequired: "required",
-              enum: `[]string{"rca_completed", "solution_completed", "coding_completed", "pr_ready_for_review"}`,
+              enum: `sentrydata.SeerActivityTriggerStages`,
               validators: ["setvalidator.SizeAtLeast(1)"],
             },
           ],

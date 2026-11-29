@@ -726,6 +726,29 @@ async def parse_external_actor_providers(
     return out
 
 
+async def parse_workflow_engine_generated_schema_types(
+    get_file_data: GetFileDataCallable,
+) -> dict[str, Variable[Any]]:
+    data = await get_file_data("src/sentry/workflow_engine/generated_schema_types.py")
+    out: dict[str, Variable[Any]] = {}
+    for node in ast.walk(data.tree):
+        match node:
+            # SeerActivityTriggerComparison: TypeAlias = list[Literal["...", ...]]
+            case ast.AnnAssign(
+                target=ast.Name(id="SeerActivityTriggerComparison"),
+                value=ast.Subscript(
+                    slice=ast.Subscript(slice=ast.Tuple(elts=elts)),
+                ),
+            ):
+                out["SeerActivityTriggerStages"] = Variable(
+                    github_url=data.github_url,
+                    data=[e.value for e in elts if isinstance(e, ast.Constant)],
+                )
+            case _:
+                pass
+    return out
+
+
 async def generate_and_format_code(variables: dict[str, Variable[Any]]) -> bytes:
     lines = ["package sentrydata", ""]
 
@@ -791,6 +814,7 @@ async def main() -> None:
             parse_data_condition_group_types(get_file_data=_get_file_data),
             parse_event_frequency(get_file_data=_get_file_data),
             parse_external_actor_providers(get_file_data=_get_file_data),
+            parse_workflow_engine_generated_schema_types(get_file_data=_get_file_data),
         )
 
     variables: OrderedDict[str, Variable[Any]] = OrderedDict()
