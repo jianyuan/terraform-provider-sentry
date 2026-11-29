@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/jianyuan/terraform-plugin-framework-utils/fwdiag"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
 	"github.com/jianyuan/terraform-provider-sentry/internal/diagutils"
@@ -710,12 +711,7 @@ func (r *IssueAlertResource) ValidateConfig(ctx context.Context, req resource.Va
 	}
 
 	if data.ConditionsV2.IsKnown() {
-		conditions := fwdiag.Merge(data.ConditionsV2.Get(ctx))(&resp.Diagnostics)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		for i, item := range conditions {
+		diags := forEachFullyKnownElement(ctx, data.ConditionsV2, func(i int, item *IssueAlertConditionModel) {
 			if _, diags := item.ToApi(ctx); diags.HasError() {
 				resp.Diagnostics.AddAttributeError(
 					path.Root("conditions_v2").AtListIndex(i),
@@ -723,16 +719,15 @@ func (r *IssueAlertResource) ValidateConfig(ctx context.Context, req resource.Va
 					fmt.Sprintf("Failed to convert condition: %s", diags),
 				)
 			}
+		})
+		resp.Diagnostics.Append(diags...)
+		if diags.HasError() {
+			return
 		}
 	}
 
 	if data.FiltersV2.IsKnown() {
-		filters := fwdiag.Merge(data.FiltersV2.Get(ctx))(&resp.Diagnostics)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		for i, item := range filters {
+		diags := forEachFullyKnownElement(ctx, data.FiltersV2, func(i int, item *IssueAlertFilterModel) {
 			if _, diags := item.ToApi(ctx); diags.HasError() {
 				resp.Diagnostics.AddAttributeError(
 					path.Root("filters_v2").AtListIndex(i),
@@ -740,6 +735,10 @@ func (r *IssueAlertResource) ValidateConfig(ctx context.Context, req resource.Va
 					fmt.Sprintf("Failed to convert filter: %s", diags),
 				)
 			}
+		})
+		resp.Diagnostics.Append(diags...)
+		if diags.HasError() {
+			return
 		}
 	}
 
@@ -752,12 +751,7 @@ func (r *IssueAlertResource) ValidateConfig(ctx context.Context, req resource.Va
 			)
 		}
 	} else if data.ActionsV2.IsKnown() {
-		actions := fwdiag.Merge(data.ActionsV2.Get(ctx))(&resp.Diagnostics)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		if len(actions) == 0 {
+		if len(data.ActionsV2.Elements()) == 0 {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("actions_v2"),
 				"Missing attribute configuration",
@@ -765,7 +759,7 @@ func (r *IssueAlertResource) ValidateConfig(ctx context.Context, req resource.Va
 			)
 		}
 
-		for i, item := range actions {
+		resp.Diagnostics.Append(forEachFullyKnownElement(ctx, data.ActionsV2, func(i int, item *IssueAlertActionModel) {
 			if _, diags := item.ToApi(ctx); diags.HasError() {
 				resp.Diagnostics.AddAttributeError(
 					path.Root("actions_v2").AtListIndex(i),
@@ -773,8 +767,44 @@ func (r *IssueAlertResource) ValidateConfig(ctx context.Context, req resource.Va
 					fmt.Sprintf("Failed to convert action: %s", diags),
 				)
 			}
-		}
+		})...)
 	}
+}
+
+// forEachFullyKnownElement calls fn with the index and model of each element of list that is
+// fully known. An element that holds an unknown value anywhere, such as a variable during
+// validate or another resource's attribute during plan, is skipped: it can't be converted to
+// its API model yet, and is checked once its values are known.
+func forEachFullyKnownElement[T any](ctx context.Context, list supertypes.ListNestedObjectValueOf[T], fn func(i int, item *T)) (diags diag.Diagnostics) {
+	for i, element := range list.Elements() {
+		value, err := element.ToTerraformValue(ctx)
+		if err != nil {
+			diags.AddError("Invalid list element", err.Error())
+			return
+		}
+		if !value.IsFullyKnown() {
+			continue
+		}
+
+		objectValuable, ok := element.(basetypes.ObjectValuable)
+		if !ok {
+			diags.AddError("Invalid list element", fmt.Sprintf("Unexpected list element type %T. Please report this to the provider developers.", element))
+			return
+		}
+		object := fwdiag.Merge(objectValuable.ToObjectValue(ctx))(&diags)
+		if diags.HasError() {
+			return
+		}
+
+		var item T
+		diags.Append(object.As(ctx, &item, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return
+		}
+
+		fn(i, &item)
+	}
+	return
 }
 
 func (r *IssueAlertResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
