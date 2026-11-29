@@ -138,6 +138,9 @@ func (r *IntegrationOpsgenie) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
+	// Serialize the read-modify-write of the integration's table. See organizationIntegrationLocks.
+	defer lockOrganizationIntegration(data.Organization.ValueString(), data.IntegrationId.ValueString())()
+
 	getHttpResp, err := r.apiClient.GetOrganizationIntegrationWithResponse(ctx, data.Organization.ValueString(), data.IntegrationId.ValueString())
 	if err != nil {
 		resp.Diagnostics.Append(diagutils.NewClientError("read", err))
@@ -314,6 +317,9 @@ func (r *IntegrationOpsgenie) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
+	// Serialize the read-modify-write of the integration's table. See organizationIntegrationLocks.
+	defer lockOrganizationIntegration(data.Organization.ValueString(), data.IntegrationId.ValueString())()
+
 	httpResp, err := r.apiClient.GetOrganizationIntegrationWithResponse(ctx, data.Organization.ValueString(), data.IntegrationId.ValueString())
 	if err != nil {
 		resp.Diagnostics.Append(diagutils.NewClientError("read", err))
@@ -434,6 +440,9 @@ func (r *IntegrationOpsgenie) Delete(ctx context.Context, req resource.DeleteReq
 	if resp.Diagnostics.HasError() {
 		return
 	}
+
+	// Serialize the read-modify-write of the integration's table. See organizationIntegrationLocks.
+	defer lockOrganizationIntegration(data.Organization.ValueString(), data.IntegrationId.ValueString())()
 
 	httpResp, err := r.apiClient.GetOrganizationIntegrationWithResponse(ctx, data.Organization.ValueString(), data.IntegrationId.ValueString())
 	if err != nil {
