@@ -1,9 +1,11 @@
 import ast
 import asyncio
 import functools
+import io
 import json
 import pathlib
-import zoneinfo
+import tomllib
+import zipfile
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Generic, NamedTuple, TypeVar
@@ -333,12 +335,35 @@ async def parse_intervals(
     return out
 
 
-async def get_timezones() -> dict[str, Variable[Any]]:
-    timezones = frozenset(zoneinfo.available_timezones() - {"Factory", "localtime"})
+async def get_timezones(client: httpx2.AsyncClient) -> dict[str, Variable[Any]]:
+    # Sentry's AVAILABLE_TIMEZONES is zoneinfo.available_timezones() - {"Factory"}, backed by the
+    # tzdata package version locked in its uv.lock. Read that exact version's zone list from PyPI
+    # so the result doesn't depend on this machine's system tzdata.
+    lock_url = f"https://raw.githubusercontent.com/{REPO}/refs/heads/{BRANCH}/uv.lock"
+    lock_resp = await client.get(lock_url)
+    lock_resp.raise_for_status()
+    versions = [
+        p["version"]
+        for p in tomllib.loads(lock_resp.text)["package"]
+        if p["name"] == "tzdata"
+    ]
+    assert len(versions) == 1, f"expected one tzdata in uv.lock, got {versions}"
+    version = versions[0]
+
+    meta_resp = await client.get(f"https://pypi.org/pypi/tzdata/{version}/json")
+    meta_resp.raise_for_status()
+    wheel_url = next(
+        u["url"] for u in meta_resp.json()["urls"] if u["filename"].endswith(".whl")
+    )
+    wheel_resp = await client.get(wheel_url, follow_redirects=True)
+    wheel_resp.raise_for_status()
+    with zipfile.ZipFile(io.BytesIO(wheel_resp.content)) as wheel:
+        zones = wheel.read("tzdata/zones").decode().split()
+
     return {
         "Timezones": Variable(
-            github_url=None,
-            data=sorted(timezones),
+            github_url=f"https://github.com/{REPO}/blob/{BRANCH}/src/sentry/utils/dates.py",
+            data=sorted(set(zones) - {"Factory"}),
         )
     }
 
@@ -794,7 +819,7 @@ async def main() -> None:
             parse_models_dashboard_widget(get_file_data=_get_file_data),
             parse_models_project(get_file_data=_get_file_data),
             parse_intervals(get_file_data=_get_file_data),
-            get_timezones(),
+            get_timezones(client),
             parse_alert_rule_models(get_file_data=_get_file_data),
             parse_uptime_models(get_file_data=_get_file_data),
             parse_uptime_types(get_file_data=_get_file_data),
