@@ -13,6 +13,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
@@ -409,21 +410,25 @@ func TestIssueAlertResource_sentryAppSettingsUnknown(t *testing.T) {
 	t.Parallel()
 
 	testCases := map[string]struct {
-		extra string
+		extra func(team string) string
 		team  string
 	}{
 		// A variable is unknown while Terraform validates the config.
 		"variable": {
-			extra: `variable "team" {
-  default = "team-1"
-}`,
+			extra: func(team string) string {
+				return `variable "team" {
+  default = "` + team + `"
+}`
+			},
 			team: "var.team",
 		},
 		// Another resource's attribute is unknown until that resource is applied.
 		"resource reference": {
-			extra: `resource "terraform_data" "team" {
-  input = "team-1"
-}`,
+			extra: func(team string) string {
+				return `resource "terraform_data" "team" {
+  input = "` + team + `"
+}`
+			},
 			team: "terraform_data.team.output",
 		},
 	}
@@ -433,7 +438,8 @@ func TestIssueAlertResource_sentryAppSettingsUnknown(t *testing.T) {
 			t.Parallel()
 
 			api, server := newFakeIssueAlertAPI(t)
-			config := issueAlertUnitTestConfig(server, tc.extra, `
+			config := func(team string) string {
+				return issueAlertUnitTestConfig(server, tc.extra(team), `
   conditions_v2 = [{ new_high_priority_issue = {} }]
 
   actions_v2 = [{
@@ -446,6 +452,20 @@ func TestIssueAlertResource_sentryAppSettingsUnknown(t *testing.T) {
     }
   }]
 `)
+			}
+			check := func(team string) resource.TestCheckFunc {
+				return resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("sentry_issue_alert.test", "actions_v2.0.notify_event_sentry_app.settings.teamId", team),
+					resource.TestCheckResourceAttr("sentry_issue_alert.test", "actions_v2.0.notify_event_sentry_app.settings.stateId", "state-1"),
+					func(*terraform.State) error {
+						want := map[string]any{"teamId": team, "stateId": "state-1"}
+						if got := api.sentryAppSettings(); !reflect.DeepEqual(got, want) {
+							return fmt.Errorf("sentry app settings sent to the API: got %v, want %v", got, want)
+						}
+						return nil
+					},
+				)
+			}
 
 			resource.UnitTest(t, resource.TestCase{
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -455,18 +475,18 @@ func TestIssueAlertResource_sentryAppSettingsUnknown(t *testing.T) {
 				},
 				Steps: []resource.TestStep{
 					{
-						Config: config,
-						Check: resource.ComposeAggregateTestCheckFunc(
-							resource.TestCheckResourceAttr("sentry_issue_alert.test", "actions_v2.0.notify_event_sentry_app.settings.teamId", "team-1"),
-							resource.TestCheckResourceAttr("sentry_issue_alert.test", "actions_v2.0.notify_event_sentry_app.settings.stateId", "state-1"),
-							func(*terraform.State) error {
-								want := map[string]any{"teamId": "team-1", "stateId": "state-1"}
-								if got := api.sentryAppSettings(); !reflect.DeepEqual(got, want) {
-									return fmt.Errorf("sentry app settings sent to the API: got %v, want %v", got, want)
-								}
-								return nil
+						Config: config("team-1"),
+						Check:  check("team-1"),
+					},
+					// Changing the value updates the rule in place.
+					{
+						Config: config("team-2"),
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply: []plancheck.PlanCheck{
+								plancheck.ExpectResourceAction("sentry_issue_alert.test", plancheck.ResourceActionUpdate),
 							},
-						),
+						},
+						Check: check("team-2"),
 					},
 				},
 			})
@@ -491,6 +511,21 @@ func TestIssueAlertResource_validateSkipsUnknownElements(t *testing.T) {
   conditions_v2 = [{ new_high_priority_issue = {} }]
   actions_v2 = [{
     github_create_ticket = {
+      integration = "1"
+      repo        = "repo"
+      labels      = [terraform_data.label.output]
+    }
+  }]
+`,
+		},
+		"github enterprise labels": {
+			extra: `resource "terraform_data" "label" {
+  input = "bug"
+}`,
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  actions_v2 = [{
+    github_enterprise_create_ticket = {
       integration = "1"
       repo        = "repo"
       labels      = [terraform_data.label.output]
