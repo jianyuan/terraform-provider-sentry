@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +24,10 @@ import (
 
 // fakeCronMonitorAPI mimics the Sentry detectors API for a single cron monitor.
 type fakeCronMonitorAPI struct {
+	// noSeat makes the fake behave like an organization without a free cron
+	// monitor seat: Sentry creates the monitor, then disables it.
+	noSeat bool
+
 	mu      sync.Mutex
 	exists  bool
 	name    string
@@ -109,7 +114,9 @@ func (f *fakeCronMonitorAPI) server(t *testing.T) *httptest.Server {
 		f.posts = append(f.posts, body)
 		f.exists = true
 		f.applyBody(body)
-		f.enabled = true
+		// Sentry's detector create ignores `enabled`; the monitor starts active and
+		// is disabled when no seat can be assigned.
+		f.enabled = !f.noSeat
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(f.monitorJSON())
 	})
@@ -278,6 +285,38 @@ func TestCronMonitorResource_fakeApiSlugDerived(t *testing.T) {
 	}
 	if slug, ok := api.requestSlug(t, api.posts[0]); ok {
 		t.Errorf("create request sent slug %q, want it left out so Sentry derives it", slug)
+	}
+}
+
+// Regression test for https://github.com/jianyuan/terraform-provider-sentry/issues/814
+func TestCronMonitorResource_fakeApiCreatedDisabledWithoutSeat(t *testing.T) {
+	t.Parallel()
+
+	api := &fakeCronMonitorAPI{noSeat: true}
+	server := api.server(t)
+
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []tfresource.TestStep{
+			{
+				Config:      testCronMonitorFakeAPIConfig(server.URL, `name = "nightly-backup"`),
+				ExpectError: regexp.MustCompile(`Cron monitor was created disabled`),
+			},
+		},
+	})
+
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	if len(api.posts) != 1 {
+		t.Fatalf("expected 1 create, got %d", len(api.posts))
+	}
+	if enabled, _ := api.posts[0]["enabled"].(bool); !enabled {
+		t.Errorf("create request enabled = %v, want true", api.posts[0]["enabled"])
+	}
+	// The test framework destroys what is in state when the test ends, so a delete
+	// shows the monitor was kept in state rather than orphaned.
+	if api.deletes != 1 {
+		t.Errorf("expected the monitor to be kept in state and destroyed once, got %d deletes", api.deletes)
 	}
 }
 

@@ -201,6 +201,8 @@ func (r *CronMonitorResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
+	planned := data
+
 	body, diags := r.getCreateJSONRequestBody(ctx, data)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -228,6 +230,9 @@ func (r *CronMonitorResource) Create(ctx context.Context, req resource.CreateReq
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+
+	// Runs after the state is saved, so an error here keeps the resource in state.
+	resp.Diagnostics.Append(r.postCreate(ctx, planned, data)...)
 }
 
 func (r *CronMonitorResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {

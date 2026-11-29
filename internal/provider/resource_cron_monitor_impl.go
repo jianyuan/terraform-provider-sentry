@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/jianyuan/terraform-plugin-framework-utils/fwdiag"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
 	"github.com/oapi-codegen/nullable"
@@ -220,6 +221,26 @@ func (m *CronMonitorResourceModel) Fill(ctx context.Context, data apiclient.Proj
 
 	diags.Append(m.Schedule.Set(ctx, schedule)...)
 
+	return
+}
+
+// postCreate explains why a monitor that was planned as enabled came back
+// disabled, instead of Terraform's generic "inconsistent result after apply"
+// error. Sentry creates the monitor and then disables it when it cannot assign
+// a billing seat to it, for example because the organization has used all of its
+// cron monitor seats. The state has already been saved at this point, so the
+// monitor stays managed by Terraform instead of being orphaned.
+func (r *CronMonitorResource) postCreate(_ context.Context, planned CronMonitorResourceModel, data CronMonitorResourceModel) (diags diag.Diagnostics) {
+	if planned.Enabled.IsKnown() && planned.Enabled.Get() && !data.Enabled.Get() {
+		diags.AddAttributeError(
+			path.Root("enabled"),
+			"Cron monitor was created disabled",
+			fmt.Sprintf("Sentry created the cron monitor %q (ID %s) but disabled it, which happens when no cron monitor seat could be assigned to it, "+
+				"for example because the organization has reached the number of cron monitors its plan allows. "+
+				"The monitor is saved in the Terraform state and marked as tainted, so the next apply recreates it. "+
+				"Free up a seat or raise the plan's limit before applying again.", data.Name.Get(), data.Id.Get()),
+		)
+	}
 	return
 }
 

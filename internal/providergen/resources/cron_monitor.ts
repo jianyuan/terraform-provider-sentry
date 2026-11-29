@@ -17,6 +17,7 @@ export default {
   generate: {
     modelFillers: false,
     postReadHook: true,
+    postCreateHook: true,
   },
   import: {
     url: "https://{organization}.sentry.io/monitors/{id}/",

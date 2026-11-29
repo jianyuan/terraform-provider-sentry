@@ -156,6 +156,9 @@ export interface Resource {
     modelFillers?: boolean;
     // Call a hand-written `r.postRead(ctx, &data, *responseData)` after Fill in Read.
     postReadHook?: boolean;
+    // Call a hand-written `r.postCreate(ctx, planned, data)` in Create, after the
+    // state has been saved. `planned` is the plan before Fill.
+    postCreateHook?: boolean;
   };
   import?: {
     url?: string;
