@@ -33,12 +33,14 @@ data "sentry_cron_monitor" "test" {
 - `description` (String) The description of the monitor.
 - `enabled` (Boolean) Whether the monitor is enabled.
 - `failure_issue_threshold` (Number) Failure tolerance. Create a new issue when this many consecutive missed or error check-ins are processed.
+- `is_muted` (Boolean) Whether the monitor is muted. A monitor is muted only when it has environments and all of them are muted.
 - `max_runtime_minutes` (Number) Maximum runtime. The number of minutes before an in-progress check-in is marked timed out.
 - `name` (String) The name of the monitor.
 - `owner` (Attributes) Sentry will assign new issues to this assignee. (see [below for nested schema](#nestedatt--owner))
 - `project_id` (String) The internal ID of the project this monitor belongs to.
 - `recovery_threshold` (Number) Recovery Tolerance. Resolve the issue when this many consecutive healthy check-ins are processed. Either `crontab` or `interval_value` and `interval_unit` must be provided.
 - `schedule` (Attributes) Schedule for the cron monitor. (see [below for nested schema](#nestedatt--schedule))
+- `slug` (String) The slug of the monitor, which identifies it in check-ins sent by Sentry SDKs.
 - `timezone` (String) The timezone of the cron monitor.
 
 <a id="nestedatt--owner"></a>

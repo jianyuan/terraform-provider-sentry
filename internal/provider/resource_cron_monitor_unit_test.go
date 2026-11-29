@@ -85,3 +85,45 @@ func TestCronMonitorFillThresholds(t *testing.T) {
 		})
 	}
 }
+
+func TestCronMonitorDataSourceFillSlugAndMuted(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	raw := map[string]any{}
+	if err := json.Unmarshal(cronMonitorDetectorJSON("1", "1"), &raw); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	queryObj := raw["dataSources"].([]any)[0].(map[string]any)["queryObj"].(map[string]any)
+	queryObj["slug"] = "nightly-backup"
+	queryObj["isMuted"] = true
+	body, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+
+	var monitor apiclient.ProjectMonitor
+	if err := json.Unmarshal(body, &monitor); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	var resourceModel CronMonitorResourceModel
+	if diags := resourceModel.Fill(ctx, monitor); diags.HasError() {
+		t.Fatalf("resource Fill: %v", diags)
+	}
+	if got := resourceModel.Slug.Get(); got != "nightly-backup" {
+		t.Errorf("resource slug = %q, want %q", got, "nightly-backup")
+	}
+
+	var dataSourceModel CronMonitorDataSourceModel
+	if diags := dataSourceModel.fill(ctx, monitor); diags.HasError() {
+		t.Fatalf("data source fill: %v", diags)
+	}
+	if got := dataSourceModel.Slug.Get(); got != "nightly-backup" {
+		t.Errorf("data source slug = %q, want %q", got, "nightly-backup")
+	}
+	if got := dataSourceModel.IsMuted.Get(); !got {
+		t.Errorf("data source is_muted = %t, want true", got)
+	}
+}

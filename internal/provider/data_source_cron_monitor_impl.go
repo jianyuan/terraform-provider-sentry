@@ -53,6 +53,9 @@ func (m *CronMonitorDataSourceModel) fill(ctx context.Context, data apiclient.Pr
 		return
 	}
 
+	m.Slug.SetPtr(dataSource.QueryObj.Slug)
+	m.IsMuted.SetPtr(dataSource.QueryObj.IsMuted)
+
 	configValue, err := dataSource.QueryObj.Config.ValueByDiscriminator()
 	if err != nil {
 		diags.AddError("Invalid config", err.Error())

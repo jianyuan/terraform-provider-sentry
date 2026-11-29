@@ -60,6 +60,22 @@ export default {
       computedOptionalRequired: "required",
     },
     {
+      name: "slug",
+      type: "string",
+      description:
+        "Uniquely identifies the monitor within the organization, and is used in check-ins sent by Sentry SDKs. Changing it renames the monitor in place, so update any instrumented check-in calls. Defaults to a slug derived from `name`.",
+      computedOptionalRequired: "computed_optional",
+      planModifiers: ["stringplanmodifier.UseStateForUnknown()"],
+      validators: [
+        "stringvalidator.LengthAtMost(50)",
+        // Sentry slugifies the value (lowercases it, collapses repeated hyphens and
+        // trims leading and trailing hyphens and underscores), so only accept values
+        // it stores unchanged.
+        `stringvalidator.RegexMatches(regexp.MustCompile(\`^[a-z0-9](?:_*(?:-_*)?[a-z0-9])*$\`), "must contain only lowercase letters, numbers, underscores and hyphens, start and end with a letter or number, and not contain consecutive hyphens")`,
+        `stringvalidator.RegexMatches(regexp.MustCompile(\`[^0-9]\`), "must not be entirely numeric")`,
+      ],
+    },
+    {
       name: "description",
       type: "string",
       description:

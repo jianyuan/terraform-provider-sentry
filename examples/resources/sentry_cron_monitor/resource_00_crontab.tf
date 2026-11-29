@@ -4,6 +4,8 @@ resource "sentry_cron_monitor" "crontab" {
   project      = sentry_project.default.slug
 
   name = "My cron monitor"
+  # Optional: the slug SDK check-ins use. Defaults to one derived from the name.
+  slug = "my-cron-monitor"
 
   owner = {
     team_id = sentry_team.default.internal_id

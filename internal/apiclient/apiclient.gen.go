@@ -2516,8 +2516,10 @@ type ProjectMonitorDataSourceConfigCronIntervalValue = int64
 
 // ProjectMonitorDataSourceCron defines model for ProjectMonitor_DataSource_Cron.
 type ProjectMonitorDataSourceCron struct {
-	Config ProjectMonitorDataSourceConfigCron `json:"config"`
-	Name   string                             `json:"name"`
+	Config  ProjectMonitorDataSourceConfigCron `json:"config"`
+	IsMuted *bool                              `json:"isMuted,omitempty"`
+	Name    string                             `json:"name"`
+	Slug    *string                            `json:"slug,omitempty"`
 }
 
 // ProjectMonitorDataSourceSnubaQuerySubscription defines model for ProjectMonitor_DataSource_SnubaQuerySubscription.

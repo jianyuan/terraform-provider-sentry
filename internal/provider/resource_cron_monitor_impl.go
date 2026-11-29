@@ -61,15 +61,19 @@ func (r *CronMonitorResource) getCreateJSONRequestBody(ctx context.Context, data
 		}
 	}
 
+	outDataSource := apiclient.ProjectMonitorDataSourceCron{
+		Name:   data.Name.Get(),
+		Config: outDs,
+	}
+	// Leave the slug out when it is not configured, so Sentry derives it from the name.
+	if data.Slug.IsKnown() {
+		outDataSource.Slug = new(data.Slug.Get())
+	}
+
 	out := apiclient.ProjectMonitorRequestMonitorCheckInFailure{
-		Name:      data.Name.Get(),
-		ProjectId: data.Project.Get(),
-		DataSources: []apiclient.ProjectMonitorDataSourceCron{
-			{
-				Name:   data.Name.Get(),
-				Config: outDs,
-			},
-		},
+		Name:        data.Name.Get(),
+		ProjectId:   data.Project.Get(),
+		DataSources: []apiclient.ProjectMonitorDataSourceCron{outDataSource},
 	}
 
 	if data.Enabled.IsKnown() {
@@ -166,6 +170,8 @@ func (m *CronMonitorResourceModel) Fill(ctx context.Context, data apiclient.Proj
 		diags.AddError("Invalid config", err.Error())
 		return
 	}
+
+	m.Slug.SetPtr(dataSource.QueryObj.Slug)
 
 	configValue, err := dataSource.QueryObj.Config.ValueByDiscriminator()
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/jianyuan/terraform-plugin-framework-utils/fwsweep"
@@ -307,6 +308,7 @@ func TestAccCronMonitorResource_basic(t *testing.T) {
 					checks,
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("enabled"), knownvalue.Bool(true)),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("name"), knownvalue.StringExact(monitorName)),
+					statecheck.ExpectKnownValue(rn, tfjsonpath.New("slug"), knownvalue.StringExact(monitorName)),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("description"), knownvalue.StringExact("cron monitor description")),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("checkin_margin_minutes"), knownvalue.Int64Exact(1)),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("failure_issue_threshold"), knownvalue.Int64Exact(2)),
@@ -321,6 +323,7 @@ func TestAccCronMonitorResource_basic(t *testing.T) {
 			},
 			{
 				Config: testAccCronMonitorResourceConfig(projectName, monitorName+"-updated", `
+					slug = "`+monitorName+`-renamed"
 					enabled = true
 					checkin_margin_minutes = 10
 					failure_issue_threshold = 20
@@ -330,10 +333,16 @@ func TestAccCronMonitorResource_basic(t *testing.T) {
 						crontab = "0 0 * * *"
 					}
 				`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(rn, plancheck.ResourceActionUpdate),
+					},
+				},
 				ConfigStateChecks: append(
 					checks,
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("enabled"), knownvalue.Bool(true)),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("name"), knownvalue.StringExact(monitorName+"-updated")),
+					statecheck.ExpectKnownValue(rn, tfjsonpath.New("slug"), knownvalue.StringExact(monitorName+"-renamed")),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("description"), knownvalue.Null()),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("checkin_margin_minutes"), knownvalue.Int64Exact(10)),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("failure_issue_threshold"), knownvalue.Int64Exact(20)),
@@ -348,6 +357,7 @@ func TestAccCronMonitorResource_basic(t *testing.T) {
 			},
 			{
 				Config: testAccCronMonitorResourceConfig(projectName, monitorName+"-updated", `
+					slug = "`+monitorName+`-renamed"
 					enabled = false
 					checkin_margin_minutes = 10
 					failure_issue_threshold = 20
@@ -361,6 +371,7 @@ func TestAccCronMonitorResource_basic(t *testing.T) {
 					checks,
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("enabled"), knownvalue.Bool(false)),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("name"), knownvalue.StringExact(monitorName+"-updated")),
+					statecheck.ExpectKnownValue(rn, tfjsonpath.New("slug"), knownvalue.StringExact(monitorName+"-renamed")),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("description"), knownvalue.Null()),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("checkin_margin_minutes"), knownvalue.Int64Exact(10)),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("failure_issue_threshold"), knownvalue.Int64Exact(20)),

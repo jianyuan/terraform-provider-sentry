@@ -3303,6 +3303,10 @@ components:
       properties:
         name:
           type: string
+        slug:
+          type: string
+        isMuted:
+          type: boolean
         config:
           $ref: "#/components/schemas/ProjectMonitor_DataSource_Config_Cron"
     ProjectMonitor_DataSource_UptimeDomainFailure:
