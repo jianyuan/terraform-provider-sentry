@@ -346,6 +346,50 @@ func TestAccClientKeyResource_createWithRateLimit(t *testing.T) {
 	})
 }
 
+// Regression test for https://github.com/jianyuan/terraform-provider-sentry/issues/584
+func TestAccClientKeyResource_createWithJavascriptLoaderScript(t *testing.T) {
+	teamName := acctest.RandomWithPrefix("tf-team")
+	projectName := acctest.RandomWithPrefix("tf-project")
+	keyName := acctest.RandomWithPrefix("tf-key")
+	rn := "sentry_key.test"
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccClientKeyResourceConfig(testAccClientKeyResourceConfigData{
+					TeamName:    teamName,
+					ProjectName: projectName,
+					KeyName:     keyName,
+					Extras: `
+						javascript_loader_script = {
+							browser_sdk_version            = "7.x"
+							performance_monitoring_enabled = false
+							session_replay_enabled         = false
+							debug_enabled                  = true
+						}
+					`,
+				}),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(rn, tfjsonpath.New("javascript_loader_script"), knownvalue.ObjectExact(map[string]knownvalue.Check{
+						"browser_sdk_version":            knownvalue.StringExact("7.x"),
+						"performance_monitoring_enabled": knownvalue.Bool(false),
+						"session_replay_enabled":         knownvalue.Bool(false),
+						"debug_enabled":                  knownvalue.Bool(true),
+					})),
+				},
+			},
+			{
+				ResourceName:      rn,
+				ImportState:       true,
+				ImportStateIdFunc: resourceid.ImportState3PartIDFunc(rn, "organization", "project", "id"),
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 var testAccClientKeyResourceConfigTemplate = template.Must(template.New("config").Parse(`
 resource "sentry_key" "test" {
 	organization = sentry_project.test.organization

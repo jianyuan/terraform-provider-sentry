@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/jianyuan/terraform-plugin-framework-utils/fwdiag"
+	"github.com/jianyuan/terraform-plugin-framework-utils/fwtypes"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
 	"github.com/jianyuan/terraform-provider-sentry/internal/diagutils"
 	intresource "github.com/jianyuan/terraform-provider-sentry/internal/resource"
@@ -267,29 +268,17 @@ func (r *ClientKeyResource) Create(ctx context.Context, req resource.CreateReque
 		}
 	}
 
-	if !data.JavascriptLoaderScript.IsUnknown() {
+	// Sentry ignores the JavaScript loader script options on create and gives the key the
+	// project defaults instead, so they are applied with an update once the key exists.
+	var loaderScriptBody apiclient.UpdateProjectClientKeyJSONRequestBody
+	var loaderScriptConfigured bool
+	if fwtypes.IsKnown(data.JavascriptLoaderScript) {
 		javascriptLoaderScript := fwdiag.Merge(data.JavascriptLoaderScript.Get(ctx))(&resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
 		}
 
-		if !javascriptLoaderScript.BrowserSdkVersion.IsUnknown() {
-			body.BrowserSdkVersion = javascriptLoaderScript.BrowserSdkVersion.ValueStringPointer()
-		}
-
-		if !javascriptLoaderScript.SessionReplayEnabled.IsUnknown() &&
-			!javascriptLoaderScript.PerformanceMonitoringEnabled.IsUnknown() &&
-			!javascriptLoaderScript.DebugEnabled.IsUnknown() {
-			body.DynamicSdkLoaderOptions = &struct {
-				HasDebug       *bool `json:"hasDebug,omitempty"`
-				HasPerformance *bool `json:"hasPerformance,omitempty"`
-				HasReplay      *bool `json:"hasReplay,omitempty"`
-			}{
-				HasReplay:      javascriptLoaderScript.SessionReplayEnabled.ValueBoolPointer(),
-				HasDebug:       javascriptLoaderScript.DebugEnabled.ValueBoolPointer(),
-				HasPerformance: javascriptLoaderScript.PerformanceMonitoringEnabled.ValueBoolPointer(),
-			}
-		}
+		loaderScriptBody, loaderScriptConfigured = newClientKeyJavascriptLoaderScriptUpdate(*javascriptLoaderScript)
 	}
 
 	if body.RateLimit != nil {
@@ -318,7 +307,39 @@ func (r *ClientKeyResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 
+	// Save the key to the state as soon as it exists, so that a failure below leaves it
+	// tracked (and tainted) instead of orphaned in Sentry.
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if loaderScriptConfigured {
+		httpRespUpdate, err := r.apiClient.UpdateProjectClientKeyWithResponse(
+			ctx,
+			data.Organization.ValueString(),
+			data.Project.ValueString(),
+			data.Id.ValueString(),
+			loaderScriptBody,
+		)
+		if err != nil {
+			resp.Diagnostics.Append(diagutils.NewClientError("update", err))
+			return
+		} else if httpRespUpdate.StatusCode() != http.StatusOK || httpRespUpdate.JSON200 == nil {
+			resp.Diagnostics.Append(diagutils.NewClientStatusError("update", httpRespUpdate.StatusCode(), httpRespUpdate.Body))
+			return
+		}
+
+		resp.Diagnostics.Append(data.Fill(ctx, *httpRespUpdate.JSON200)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
 
 	if body.RateLimit != nil && data.RateLimitCount.IsNull() {
 		resp.Diagnostics.Append(newRateLimitNotAppliedError())
@@ -461,6 +482,33 @@ func (r *ClientKeyResource) Delete(ctx context.Context, req resource.DeleteReque
 		resp.Diagnostics.Append(diagutils.NewClientStatusError("delete", httpResp.StatusCode(), httpResp.Body))
 		return
 	}
+}
+
+// newClientKeyJavascriptLoaderScriptUpdate returns the update request that applies the
+// configured JavaScript loader script options, and whether any of them are configured. Options
+// that are not configured are left out, so Sentry keeps its values for them.
+func newClientKeyJavascriptLoaderScriptUpdate(m ClientKeyJavascriptLoaderScriptModel) (body apiclient.UpdateProjectClientKeyJSONRequestBody, ok bool) {
+	if fwtypes.IsKnown(m.BrowserSdkVersion) {
+		body.BrowserSdkVersion = m.BrowserSdkVersion.ValueStringPointer()
+		ok = true
+	}
+
+	if fwtypes.IsKnown(m.SessionReplayEnabled) &&
+		fwtypes.IsKnown(m.PerformanceMonitoringEnabled) &&
+		fwtypes.IsKnown(m.DebugEnabled) {
+		body.DynamicSdkLoaderOptions = &struct {
+			HasDebug       *bool `json:"hasDebug,omitempty"`
+			HasPerformance *bool `json:"hasPerformance,omitempty"`
+			HasReplay      *bool `json:"hasReplay,omitempty"`
+		}{
+			HasReplay:      m.SessionReplayEnabled.ValueBoolPointer(),
+			HasDebug:       m.DebugEnabled.ValueBoolPointer(),
+			HasPerformance: m.PerformanceMonitoringEnabled.ValueBoolPointer(),
+		}
+		ok = true
+	}
+
+	return
 }
 
 // NOTE: Sentry silently ignores client key rate limits on projects without this feature.
