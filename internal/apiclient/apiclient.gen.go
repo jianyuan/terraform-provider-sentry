@@ -3052,6 +3052,25 @@ type ProjectRuleFilterTaggedEvent struct {
 // ProjectRuleFilterTaggedEventId defines model for ProjectRuleFilterTaggedEvent.Id.
 type ProjectRuleFilterTaggedEventId string
 
+// SentryApp defines model for SentryApp.
+type SentryApp struct {
+	Author       nullable.Nullable[string] `json:"author,omitempty"`
+	ClientId     *string                   `json:"clientId,omitempty"`
+	ClientSecret nullable.Nullable[string] `json:"clientSecret,omitempty"`
+	Events       []string                  `json:"events"`
+	IsAlertable  bool                      `json:"isAlertable"`
+	Name         string                    `json:"name"`
+	Owner        *struct {
+		Slug string `json:"slug"`
+	} `json:"owner,omitempty"`
+	Scopes        []string                  `json:"scopes"`
+	Slug          string                    `json:"slug"`
+	Status        string                    `json:"status"`
+	Uuid          string                    `json:"uuid"`
+	WebhookEvents []string                  `json:"webhookEvents"`
+	WebhookUrl    nullable.Nullable[string] `json:"webhookUrl,omitempty"`
+}
+
 // SentryAppInstallation defines model for SentryAppInstallation.
 type SentryAppInstallation struct {
 	App struct {
@@ -3357,6 +3376,29 @@ type UpdateProjectRuleJSONBody struct {
 	Projects    []string               `json:"projects"`
 }
 
+// CreateSentryAppJSONBody defines body for CreateSentryApp for application/json ContentType.
+type CreateSentryAppJSONBody struct {
+	Author        *string   `json:"author,omitempty"`
+	Events        *[]string `json:"events,omitempty"`
+	IsAlertable   *bool     `json:"isAlertable,omitempty"`
+	IsInternal    *bool     `json:"isInternal,omitempty"`
+	Name          string    `json:"name"`
+	Organization  string    `json:"organization"`
+	Scopes        *[]string `json:"scopes,omitempty"`
+	VerifyInstall *bool     `json:"verifyInstall,omitempty"`
+	WebhookUrl    *string   `json:"webhookUrl,omitempty"`
+}
+
+// UpdateSentryAppJSONBody defines body for UpdateSentryApp for application/json ContentType.
+type UpdateSentryAppJSONBody struct {
+	Author      *string   `json:"author,omitempty"`
+	Events      *[]string `json:"events,omitempty"`
+	IsAlertable *bool     `json:"isAlertable,omitempty"`
+	Name        string    `json:"name"`
+	Scopes      *[]string `json:"scopes,omitempty"`
+	WebhookUrl  *string   `json:"webhookUrl,omitempty"`
+}
+
 // CreateOrganizationTeamProjectJSONBody defines body for CreateOrganizationTeamProject for application/json ContentType.
 type CreateOrganizationTeamProjectJSONBody struct {
 	DefaultRules *bool   `json:"default_rules,omitempty"`
@@ -3438,6 +3480,12 @@ type CreateProjectRuleJSONRequestBody CreateProjectRuleJSONBody
 
 // UpdateProjectRuleJSONRequestBody defines body for UpdateProjectRule for application/json ContentType.
 type UpdateProjectRuleJSONRequestBody UpdateProjectRuleJSONBody
+
+// CreateSentryAppJSONRequestBody defines body for CreateSentryApp for application/json ContentType.
+type CreateSentryAppJSONRequestBody CreateSentryAppJSONBody
+
+// UpdateSentryAppJSONRequestBody defines body for UpdateSentryApp for application/json ContentType.
+type UpdateSentryAppJSONRequestBody UpdateSentryAppJSONBody
 
 // CreateTeamExternalTeamJSONRequestBody defines body for CreateTeamExternalTeam for application/json ContentType.
 type CreateTeamExternalTeamJSONRequestBody = ExternalActorRequest
@@ -8334,6 +8382,48 @@ type ClientInterface interface {
 	// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/teams/{team_id_or_slug}/ (the `AddTeamToProject` operationId).
 	AddTeamToProject(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateSentryAppWithBody Create a Custom Integration
+	//
+	// Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /0/sentry-apps/ (the `CreateSentryApp` operationId).
+	CreateSentryAppWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSentryApp Create a Custom Integration
+	//
+	// Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /0/sentry-apps/ (the `CreateSentryApp` operationId).
+	CreateSentryApp(ctx context.Context, body CreateSentryAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteSentryApp Delete a Custom Integration
+	//
+	// Corresponds with DELETE /0/sentry-apps/{sentry_app_id_or_slug}/ (the `DeleteSentryApp` operationId).
+	DeleteSentryApp(ctx context.Context, sentryAppIdOrSlug string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSentryApp Retrieve a Custom Integration by ID or Slug
+	//
+	// Corresponds with GET /0/sentry-apps/{sentry_app_id_or_slug}/ (the `GetSentryApp` operationId).
+	GetSentryApp(ctx context.Context, sentryAppIdOrSlug string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateSentryAppWithBody Update an Existing Custom Integration
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /0/sentry-apps/{sentry_app_id_or_slug}/ (the `UpdateSentryApp` operationId).
+	UpdateSentryAppWithBody(ctx context.Context, sentryAppIdOrSlug string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateSentryApp Update an Existing Custom Integration
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /0/sentry-apps/{sentry_app_id_or_slug}/ (the `UpdateSentryApp` operationId).
+	UpdateSentryApp(ctx context.Context, sentryAppIdOrSlug string, body UpdateSentryAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteOrganizationTeam Delete a Team
 	//
 	// Corresponds with DELETE /0/teams/{organization_id_or_slug}/{team_id_or_slug}/ (the `DeleteOrganizationTeam` operationId).
@@ -9625,6 +9715,108 @@ func (c *Client) RemoveTeamFromProject(ctx context.Context, organizationIdOrSlug
 // Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/teams/{team_id_or_slug}/ (the `AddTeamToProject` operationId).
 func (c *Client) AddTeamToProject(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddTeamToProjectRequest(c.Server, organizationIdOrSlug, projectIdOrSlug, teamIdOrSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSentryAppWithBody Create a Custom Integration
+//
+// Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /0/sentry-apps/ (the `CreateSentryApp` operationId).
+func (c *Client) CreateSentryAppWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSentryAppRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSentryApp Create a Custom Integration
+//
+// Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /0/sentry-apps/ (the `CreateSentryApp` operationId).
+func (c *Client) CreateSentryApp(ctx context.Context, body CreateSentryAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSentryAppRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteSentryApp Delete a Custom Integration
+//
+// Corresponds with DELETE /0/sentry-apps/{sentry_app_id_or_slug}/ (the `DeleteSentryApp` operationId).
+func (c *Client) DeleteSentryApp(ctx context.Context, sentryAppIdOrSlug string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteSentryAppRequest(c.Server, sentryAppIdOrSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSentryApp Retrieve a Custom Integration by ID or Slug
+//
+// Corresponds with GET /0/sentry-apps/{sentry_app_id_or_slug}/ (the `GetSentryApp` operationId).
+func (c *Client) GetSentryApp(ctx context.Context, sentryAppIdOrSlug string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSentryAppRequest(c.Server, sentryAppIdOrSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateSentryAppWithBody Update an Existing Custom Integration
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /0/sentry-apps/{sentry_app_id_or_slug}/ (the `UpdateSentryApp` operationId).
+func (c *Client) UpdateSentryAppWithBody(ctx context.Context, sentryAppIdOrSlug string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSentryAppRequestWithBody(c.Server, sentryAppIdOrSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateSentryApp Update an Existing Custom Integration
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /0/sentry-apps/{sentry_app_id_or_slug}/ (the `UpdateSentryApp` operationId).
+func (c *Client) UpdateSentryApp(ctx context.Context, sentryAppIdOrSlug string, body UpdateSentryAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSentryAppRequest(c.Server, sentryAppIdOrSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12604,6 +12796,161 @@ func NewAddTeamToProjectRequest(server string, organizationIdOrSlug Organization
 	return req, nil
 }
 
+// NewCreateSentryAppRequest calls the generic CreateSentryApp builder with application/json body
+func NewCreateSentryAppRequest(server string, body CreateSentryAppJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateSentryAppRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateSentryAppRequestWithBody constructs an http.Request for the CreateSentryApp method, with any body, and a specified content type
+func NewCreateSentryAppRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/sentry-apps/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteSentryAppRequest constructs an http.Request for the DeleteSentryApp method
+func NewDeleteSentryAppRequest(server string, sentryAppIdOrSlug string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sentry_app_id_or_slug", sentryAppIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/sentry-apps/" + pathParam0 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetSentryAppRequest constructs an http.Request for the GetSentryApp method
+func NewGetSentryAppRequest(server string, sentryAppIdOrSlug string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sentry_app_id_or_slug", sentryAppIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/sentry-apps/" + pathParam0 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateSentryAppRequest calls the generic UpdateSentryApp builder with application/json body
+func NewUpdateSentryAppRequest(server string, sentryAppIdOrSlug string, body UpdateSentryAppJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateSentryAppRequestWithBody(server, sentryAppIdOrSlug, "application/json", bodyReader)
+}
+
+// NewUpdateSentryAppRequestWithBody constructs an http.Request for the UpdateSentryApp method, with any body, and a specified content type
+func NewUpdateSentryAppRequestWithBody(server string, sentryAppIdOrSlug string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sentry_app_id_or_slug", sentryAppIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/sentry-apps/" + pathParam0 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteOrganizationTeamRequest constructs an http.Request for the DeleteOrganizationTeam method
 func NewDeleteOrganizationTeamRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug) (*http.Request, error) {
 	var err error
@@ -13485,6 +13832,52 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/teams/{team_id_or_slug}/ (the `AddTeamToProject` operationId).
 	AddTeamToProjectWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*AddTeamToProjectResponse, error)
+
+	// CreateSentryAppWithBodyWithResponse Create a Custom Integration
+	//
+	// Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/sentry-apps/ (the `CreateSentryApp` operationId).
+	CreateSentryAppWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSentryAppResponse, error)
+
+	// CreateSentryAppWithResponse Create a Custom Integration
+	//
+	// Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/sentry-apps/ (the `CreateSentryApp` operationId).
+	CreateSentryAppWithResponse(ctx context.Context, body CreateSentryAppJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSentryAppResponse, error)
+
+	// DeleteSentryAppWithResponse Delete a Custom Integration
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /0/sentry-apps/{sentry_app_id_or_slug}/ (the `DeleteSentryApp` operationId).
+	DeleteSentryAppWithResponse(ctx context.Context, sentryAppIdOrSlug string, reqEditors ...RequestEditorFn) (*DeleteSentryAppResponse, error)
+
+	// GetSentryAppWithResponse Retrieve a Custom Integration by ID or Slug
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /0/sentry-apps/{sentry_app_id_or_slug}/ (the `GetSentryApp` operationId).
+	GetSentryAppWithResponse(ctx context.Context, sentryAppIdOrSlug string, reqEditors ...RequestEditorFn) (*GetSentryAppResponse, error)
+
+	// UpdateSentryAppWithBodyWithResponse Update an Existing Custom Integration
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/sentry-apps/{sentry_app_id_or_slug}/ (the `UpdateSentryApp` operationId).
+	UpdateSentryAppWithBodyWithResponse(ctx context.Context, sentryAppIdOrSlug string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSentryAppResponse, error)
+
+	// UpdateSentryAppWithResponse Update an Existing Custom Integration
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/sentry-apps/{sentry_app_id_or_slug}/ (the `UpdateSentryApp` operationId).
+	UpdateSentryAppWithResponse(ctx context.Context, sentryAppIdOrSlug string, body UpdateSentryAppJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSentryAppResponse, error)
 
 	// DeleteOrganizationTeamWithResponse Delete a Team
 	//
@@ -15725,6 +16118,163 @@ func (r AddTeamToProjectResponse) ContentType() string {
 	return ""
 }
 
+type CreateSentryAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *SentryApp
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateSentryAppResponse) GetJSON201() *SentryApp {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateSentryAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateSentryAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateSentryAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateSentryAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteSentryAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteSentryAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteSentryAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteSentryAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteSentryAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSentryAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SentryApp
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSentryAppResponse) GetJSON200() *SentryApp {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSentryAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSentryAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSentryAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSentryAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateSentryAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SentryApp
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateSentryAppResponse) GetJSON200() *SentryApp {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateSentryAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateSentryAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateSentryAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateSentryAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteOrganizationTeamResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16963,6 +17513,88 @@ func (c *ClientWithResponses) AddTeamToProjectWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseAddTeamToProjectResponse(rsp)
+}
+
+// CreateSentryAppWithBodyWithResponse Create a Custom Integration
+//
+// Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/sentry-apps/ (the `CreateSentryApp` operationId).
+func (c *ClientWithResponses) CreateSentryAppWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSentryAppResponse, error) {
+	rsp, err := c.CreateSentryAppWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSentryAppResponse(rsp)
+}
+
+// CreateSentryAppWithResponse Create a Custom Integration
+//
+// Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/sentry-apps/ (the `CreateSentryApp` operationId).
+func (c *ClientWithResponses) CreateSentryAppWithResponse(ctx context.Context, body CreateSentryAppJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSentryAppResponse, error) {
+	rsp, err := c.CreateSentryApp(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSentryAppResponse(rsp)
+}
+
+// DeleteSentryAppWithResponse Delete a Custom Integration
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /0/sentry-apps/{sentry_app_id_or_slug}/ (the `DeleteSentryApp` operationId).
+func (c *ClientWithResponses) DeleteSentryAppWithResponse(ctx context.Context, sentryAppIdOrSlug string, reqEditors ...RequestEditorFn) (*DeleteSentryAppResponse, error) {
+	rsp, err := c.DeleteSentryApp(ctx, sentryAppIdOrSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteSentryAppResponse(rsp)
+}
+
+// GetSentryAppWithResponse Retrieve a Custom Integration by ID or Slug
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /0/sentry-apps/{sentry_app_id_or_slug}/ (the `GetSentryApp` operationId).
+func (c *ClientWithResponses) GetSentryAppWithResponse(ctx context.Context, sentryAppIdOrSlug string, reqEditors ...RequestEditorFn) (*GetSentryAppResponse, error) {
+	rsp, err := c.GetSentryApp(ctx, sentryAppIdOrSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSentryAppResponse(rsp)
+}
+
+// UpdateSentryAppWithBodyWithResponse Update an Existing Custom Integration
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/sentry-apps/{sentry_app_id_or_slug}/ (the `UpdateSentryApp` operationId).
+func (c *ClientWithResponses) UpdateSentryAppWithBodyWithResponse(ctx context.Context, sentryAppIdOrSlug string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSentryAppResponse, error) {
+	rsp, err := c.UpdateSentryAppWithBody(ctx, sentryAppIdOrSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSentryAppResponse(rsp)
+}
+
+// UpdateSentryAppWithResponse Update an Existing Custom Integration
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/sentry-apps/{sentry_app_id_or_slug}/ (the `UpdateSentryApp` operationId).
+func (c *ClientWithResponses) UpdateSentryAppWithResponse(ctx context.Context, sentryAppIdOrSlug string, body UpdateSentryAppJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSentryAppResponse, error) {
+	rsp, err := c.UpdateSentryApp(ctx, sentryAppIdOrSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSentryAppResponse(rsp)
 }
 
 // DeleteOrganizationTeamWithResponse Delete a Team
@@ -18745,6 +19377,133 @@ func ParseAddTeamToProjectResponse(rsp *http.Response) (*AddTeamToProjectRespons
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateSentryAppResponse parses an HTTP response from a CreateSentryAppWithResponse call
+func ParseCreateSentryAppResponse(rsp *http.Response) (*CreateSentryAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateSentryAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest SentryApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteSentryAppResponse parses an HTTP response from a DeleteSentryAppWithResponse call
+func ParseDeleteSentryAppResponse(rsp *http.Response) (*DeleteSentryAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteSentryAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetSentryAppResponse parses an HTTP response from a GetSentryAppWithResponse call
+func ParseGetSentryAppResponse(rsp *http.Response) (*GetSentryAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSentryAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SentryApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateSentryAppResponse parses an HTTP response from a UpdateSentryAppWithResponse call
+func ParseUpdateSentryAppResponse(rsp *http.Response) (*UpdateSentryAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateSentryAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SentryApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
 
 	case rsp.StatusCode == 401:
 		break // No content-type

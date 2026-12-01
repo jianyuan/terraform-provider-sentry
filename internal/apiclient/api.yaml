@@ -439,6 +439,136 @@ paths:
           description: Forbidden
         "404":
           description: Not Found
+  /0/sentry-apps/:
+    post:
+      summary: Create a Custom Integration
+      description: Private Sentry endpoint, used by the Sentry UI. Only a user can call it, not an org auth token or an integration token.
+      operationId: createSentryApp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - organization
+                - name
+              properties:
+                organization:
+                  type: string
+                name:
+                  type: string
+                author:
+                  type: string
+                webhookUrl:
+                  type: string
+                isInternal:
+                  type: boolean
+                isAlertable:
+                  type: boolean
+                verifyInstall:
+                  type: boolean
+                scopes:
+                  type: array
+                  items:
+                    type: string
+                events:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SentryApp"
+        "400":
+          description: Bad Request
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+  /0/sentry-apps/{sentry_app_id_or_slug}/:
+    parameters:
+      - name: sentry_app_id_or_slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Retrieve a Custom Integration by ID or Slug
+      operationId: getSentryApp
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SentryApp"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+    put:
+      summary: Update an Existing Custom Integration
+      operationId: updateSentryApp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                author:
+                  type: string
+                webhookUrl:
+                  type: string
+                isAlertable:
+                  type: boolean
+                scopes:
+                  type: array
+                  items:
+                    type: string
+                events:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SentryApp"
+        "400":
+          description: Bad Request
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+    delete:
+      summary: Delete a Custom Integration
+      operationId: deleteSentryApp
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
   /0/organizations/{organization_id_or_slug}/repos/:
     parameters:
       - $ref: "#/components/parameters/organization_id_or_slug"
@@ -3529,6 +3659,58 @@ components:
             sentryAppId:
               type: integer
         organization:
+          type: object
+          required:
+            - slug
+          properties:
+            slug:
+              type: string
+    SentryApp:
+      type: object
+      required:
+        - slug
+        - uuid
+        - name
+        - status
+        - isAlertable
+        - scopes
+        - events
+        - webhookEvents
+      properties:
+        slug:
+          type: string
+        uuid:
+          type: string
+        name:
+          type: string
+        author:
+          type: string
+          nullable: true
+        status:
+          type: string
+        webhookUrl:
+          type: string
+          nullable: true
+        isAlertable:
+          type: boolean
+        scopes:
+          type: array
+          items:
+            type: string
+        events:
+          type: array
+          items:
+            type: string
+        webhookEvents:
+          type: array
+          items:
+            type: string
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+          nullable: true
+        owner:
           type: object
           required:
             - slug
