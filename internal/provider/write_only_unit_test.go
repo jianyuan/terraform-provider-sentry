@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -317,7 +318,8 @@ func TestProjectSymbolSourceResource_writeOnlyValidation(t *testing.T) {
 }
 
 // fakeIntegrationAPI mimics a PagerDuty or Opsgenie organization integration.
-// Sentry returns the integration keys of all rows in full.
+// Sentry returns the integration keys of all rows in full, and an update replaces
+// the stored table with the posted one rather than merging them.
 type fakeIntegrationAPI struct {
 	mu          sync.Mutex
 	providerKey string
@@ -325,6 +327,9 @@ type fakeIntegrationAPI struct {
 	nameKey     string
 	rows        []map[string]any
 	nextId      int
+	// latency delays every integration request, outside the lock, so that
+	// concurrent read-modify-writes overlap the way they do against Sentry.
+	latency time.Duration
 }
 
 func (f *fakeIntegrationAPI) keyOf(name string) any {
@@ -357,6 +362,7 @@ func newFakeIntegrationAPI(t *testing.T, providerKey, tableKey, nameKey string) 
 		_, _ = w.Write([]byte(`{"healthy":{}}`))
 	})
 	mux.HandleFunc("GET "+integrationPath, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(f.latency)
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -370,19 +376,29 @@ func newFakeIntegrationAPI(t *testing.T, providerKey, tableKey, nameKey string) 
 		})
 	})
 	mux.HandleFunc("POST "+integrationPath, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(f.latency)
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		var body map[string][]map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		rows := body[tableKey]
-		for _, row := range rows {
+		existing := map[string]bool{}
+		for _, row := range f.rows {
+			existing[fmt.Sprint(row["id"])] = true
+		}
+		rows := []map[string]any{}
+		for _, row := range body[tableKey] {
 			if key, _ := row["integration_key"].(string); key == "" {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
 			if id := fmt.Sprint(row["id"]); id == "0" || id == "" {
 				row["id"] = f.newId()
+			} else if providerKey == "pagerduty" && !existing[id] {
+				// PagerDuty keeps the existing rows that are in the request and
+				// adds the rows without an ID; it ignores rows with unknown IDs.
+				continue
 			}
+			rows = append(rows, row)
 		}
 		f.rows = rows
 		w.WriteHeader(http.StatusOK)
