@@ -1,9 +1,11 @@
 import ast
 import asyncio
 import functools
+import io
 import json
 import pathlib
-import zoneinfo
+import tomllib
+import zipfile
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Generic, NamedTuple, TypeVar
@@ -142,29 +144,55 @@ async def parse_issues_grouptype(
     return out
 
 
-async def parse_rules_conditions_event_attribute(
+def literal_values(tree: ast.Module, name: str, field: str | None = None) -> list[Any]:
+    """Values of the first `Literal[...]` in `Class.field`, or in the module-level alias `name` when field is None."""
+    exprs: list[ast.expr] = []
+    for node in tree.body:
+        match node:
+            case ast.AnnAssign(target=ast.Name(id=id), value=value) if (
+                field is None and id == name and value is not None
+            ):
+                exprs.append(value)
+            case ast.ClassDef(name=cls, body=body) if field is not None and cls == name:
+                exprs.extend(
+                    stmt.annotation
+                    for stmt in body
+                    if isinstance(stmt, ast.AnnAssign)
+                    and isinstance(stmt.target, ast.Name)
+                    and stmt.target.id == field
+                )
+            case _:
+                pass
+    for expr in exprs:
+        for sub in ast.walk(expr):
+            if isinstance(sub, ast.Subscript) and getattr(sub.value, "id", "") == "Literal":
+                elts = sub.slice.elts if isinstance(sub.slice, ast.Tuple) else [sub.slice]
+                return [e.value for e in elts if isinstance(e, ast.Constant)]
+    raise ValueError(f"Literal {name}{'.' + field if field else ''} not found")
+
+
+async def parse_generated_schema_types(
     get_file_data: GetFileDataCallable,
 ) -> dict[str, Variable[Any]]:
     data = await get_file_data(
-        "src/sentry/workflow_engine/handlers/condition/utils/event_attribute.py"
+        "src/sentry/workflow_engine/generated_schema_types.py"
     )
-    out: dict[str, Variable[Any]] = {}
-    for node in ast.walk(data.tree):
-        match node:
-            case ast.AnnAssign(
-                target=ast.Name(id="ATTR_CHOICES"),
-                value=ast.Dict(keys=keys),
-            ):
-                out["EventAttributes"] = Variable(
-                    github_url=data.github_url,
-                    data=[],
-                )
-                for key in keys:
-                    assert isinstance(key, ast.Constant)
-                    out["EventAttributes"].data.append(key.value)
-            case _:
-                pass
-    return out
+    fields = {
+        "EventAttributes": ("EventAttributeComparison", "attribute"),
+        "AlertRuleSensitivities": ("AnomalyDetectionComparison", "sensitivity"),
+        "EventFrequencyStandardIntervals": ("EventFrequencyCountComparison", "interval"),
+        "EventFrequencyComparisonIntervals": (
+            "EventFrequencyPercentComparison",
+            "comparison_interval",
+        ),
+        "SeerActivityTriggerStages": ("SeerActivityTriggerComparison", None),
+    }
+    return {
+        name: Variable(
+            github_url=data.github_url, data=literal_values(data.tree, cls, field)
+        )
+        for name, (cls, field) in fields.items()
+    }
 
 
 async def parse_rules_match(
@@ -307,12 +335,35 @@ async def parse_intervals(
     return out
 
 
-async def get_timezones() -> dict[str, Variable[Any]]:
-    timezones = frozenset(zoneinfo.available_timezones() - {"Factory", "localtime"})
+async def get_timezones(client: httpx2.AsyncClient) -> dict[str, Variable[Any]]:
+    # Sentry's AVAILABLE_TIMEZONES is zoneinfo.available_timezones() - {"Factory"}, backed by the
+    # tzdata package version locked in its uv.lock. Read that exact version's zone list from PyPI
+    # so the result doesn't depend on this machine's system tzdata.
+    lock_url = f"https://raw.githubusercontent.com/{REPO}/refs/heads/{BRANCH}/uv.lock"
+    lock_resp = await client.get(lock_url)
+    lock_resp.raise_for_status()
+    versions = [
+        p["version"]
+        for p in tomllib.loads(lock_resp.text)["package"]
+        if p["name"] == "tzdata"
+    ]
+    assert len(versions) == 1, f"expected one tzdata in uv.lock, got {versions}"
+    version = versions[0]
+
+    meta_resp = await client.get(f"https://pypi.org/pypi/tzdata/{version}/json")
+    meta_resp.raise_for_status()
+    wheel_url = next(
+        u["url"] for u in meta_resp.json()["urls"] if u["filename"].endswith(".whl")
+    )
+    wheel_resp = await client.get(wheel_url, follow_redirects=True)
+    wheel_resp.raise_for_status()
+    with zipfile.ZipFile(io.BytesIO(wheel_resp.content)) as wheel:
+        zones = wheel.read("tzdata/zones").decode().split()
+
     return {
         "Timezones": Variable(
-            github_url=None,
-            data=sorted(timezones),
+            github_url=f"https://github.com/{REPO}/blob/{BRANCH}/src/sentry/utils/dates.py",
+            data=sorted(set(zones) - {"Factory"}),
         )
     }
 
@@ -323,7 +374,6 @@ async def parse_alert_rule_models(
     data = await get_file_data("src/sentry/incidents/models/alert_rule.py")
     out: dict[str, Variable[Any]] = {
         "AlertRuleDetectionTypes": Variable(github_url=data.github_url, data=[]),
-        "AlertRuleSensitivities": Variable(github_url=data.github_url, data=[]),
         "AlertRuleThresholdTypes": Variable(github_url=data.github_url, data=[]),
         "AlertRuleThresholdTypeNameToId": Variable(github_url=data.github_url, data={}),
         "AlertRuleThresholdTypeIdToName": Variable(github_url=data.github_url, data={}),
@@ -338,16 +388,6 @@ async def parse_alert_rule_models(
                             value=ast.Tuple(elts=[ast.Constant(value=value), _]),
                         ) if id.isupper():
                             out["AlertRuleDetectionTypes"].data.append(value)
-                        case _:
-                            pass
-            case ast.ClassDef(name="AlertRuleSensitivity", body=elts):
-                for elt in elts:
-                    match elt:
-                        case ast.Assign(
-                            targets=[ast.Name(id=id)],
-                            value=ast.Tuple(elts=[ast.Constant(value=value), _]),
-                        ) if id.isupper():
-                            out["AlertRuleSensitivities"].data.append(value)
                         case _:
                             pass
             case ast.ClassDef(name="AlertRuleThresholdType", body=elts):
@@ -627,9 +667,7 @@ async def parse_event_frequency(
     )
     out: dict[str, Variable[Any]] = {}
     interval_vars = {
-        "STANDARD_INTERVALS": "EventFrequencyStandardIntervals",
         "PERCENT_INTERVALS": "EventFrequencyPercentIntervals",
-        "COMPARISON_INTERVALS": "EventFrequencyComparisonIntervals",
     }
     for node in ast.walk(data.tree):
         match node:
@@ -646,6 +684,83 @@ async def parse_event_frequency(
                 )
             case _:
                 pass
+    return out
+
+
+async def parse_external_actor_providers(
+    get_file_data: GetFileDataCallable,
+) -> dict[str, Variable[Any]]:
+    types_data, actor_data = await asyncio.gather(
+        get_file_data("src/sentry/integrations/types.py"),
+        get_file_data("src/sentry/integrations/api/bases/external_actor.py"),
+    )
+
+    def class_values(name: str) -> dict[str, ast.expr]:
+        for node in ast.walk(types_data.tree):
+            if isinstance(node, ast.ClassDef) and node.name == name:
+                return {
+                    stmt.targets[0].id: stmt.value
+                    for stmt in node.body
+                    if isinstance(stmt, ast.Assign)
+                    and isinstance(stmt.targets[0], ast.Name)
+                }
+        raise ValueError(f"Class {name} not found")
+
+    slugs = class_values("IntegrationProviderSlug")
+
+    def resolve(value: ast.expr) -> str:
+        match value:
+            case ast.Constant(value=str() as v):
+                return v
+            case ast.Attribute(value=ast.Name(id="IntegrationProviderSlug"), attr=attr):
+                return resolve(slugs[attr])
+            case _:
+                raise ValueError(f"Unsupported value {ast.dump(value)}")
+
+    enum_values = {k: resolve(v) for k, v in class_values("ExternalProviderEnum").items()}
+
+    # EXTERNAL_PROVIDERS maps ExternalProviders.X to ExternalProviderEnum.Y.value.
+    names: dict[str, str] = {}
+    for node in ast.walk(types_data.tree):
+        match node:
+            case ast.Assign(
+                targets=[ast.Name(id="EXTERNAL_PROVIDERS")],
+                value=ast.Dict(keys=keys, values=values),
+            ):
+                for key, value in zip(keys, values):
+                    match key, value:
+                        case (
+                            ast.Attribute(value=ast.Name(id="ExternalProviders"), attr=k),
+                            ast.Attribute(
+                                value=ast.Attribute(
+                                    value=ast.Name(id="ExternalProviderEnum"), attr=v
+                                ),
+                                attr="value",
+                            ),
+                        ):
+                            names[k] = enum_values[v]
+                        case _:
+                            raise ValueError(f"Unsupported entry {ast.dump(key)}")
+            case _:
+                pass
+
+    out: dict[str, Variable[Any]] = {}
+    for node in ast.walk(actor_data.tree):
+        match node:
+            case ast.Assign(
+                targets=[ast.Name(id="AVAILABLE_PROVIDERS")],
+                value=ast.Set(elts=elts),
+            ):
+                result: list[str] = []
+                for elt in elts:
+                    assert isinstance(elt, ast.Attribute)
+                    result.append(names[elt.attr])
+                out["ExternalActorProviders"] = Variable(
+                    github_url=actor_data.github_url, data=result
+                )
+            case _:
+                pass
+    assert out, "AVAILABLE_PROVIDERS not found"
     return out
 
 
@@ -699,12 +814,12 @@ async def main() -> None:
         results = await asyncio.gather(
             parse_constants(get_file_data=_get_file_data),
             parse_issues_grouptype(get_file_data=_get_file_data),
-            parse_rules_conditions_event_attribute(get_file_data=_get_file_data),
+            parse_generated_schema_types(get_file_data=_get_file_data),
             parse_rules_match(get_file_data=_get_file_data),
             parse_models_dashboard_widget(get_file_data=_get_file_data),
             parse_models_project(get_file_data=_get_file_data),
             parse_intervals(get_file_data=_get_file_data),
-            get_timezones(),
+            get_timezones(client),
             parse_alert_rule_models(get_file_data=_get_file_data),
             parse_uptime_models(get_file_data=_get_file_data),
             parse_uptime_types(get_file_data=_get_file_data),
@@ -713,6 +828,7 @@ async def main() -> None:
             parse_data_condition_types(get_file_data=_get_file_data),
             parse_data_condition_group_types(get_file_data=_get_file_data),
             parse_event_frequency(get_file_data=_get_file_data),
+            parse_external_actor_providers(get_file_data=_get_file_data),
         )
 
     variables: OrderedDict[str, Variable[Any]] = OrderedDict()

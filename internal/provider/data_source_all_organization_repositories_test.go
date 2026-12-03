@@ -27,7 +27,7 @@ func TestAccAllOrganizationRepositoriesDataSource_GitHub(t *testing.T) {
 				t.Skip("Skipping test due to missing SENTRY_TEST_GITHUB_REPOSITORY_IDENTIFIER environment variable")
 			}
 
-			must.Do(testAccOrganizationRepositoryResourcePreCheck())
+			must.Do(testAccOrganizationRepositoryResourcePreCheck("github"))
 		},
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

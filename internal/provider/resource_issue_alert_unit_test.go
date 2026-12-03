@@ -2,9 +2,20 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"regexp"
+	"sync"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
 	"github.com/jianyuan/terraform-provider-sentry/internal/sentrytypes"
 	supertypes "github.com/orange-cloudavenue/terraform-plugin-framework-supertypes"
@@ -292,5 +303,375 @@ func TestReorderToMatchPrior_emptyPriorReturnsincoming(t *testing.T) {
 		if got[i] != incoming[i] {
 			t.Errorf("index %d: got %q, want %q", i, got[i], incoming[i])
 		}
+	}
+}
+
+// fakeIssueAlertAPI mimics the Sentry project rule endpoints for one rule. It stores the last
+// create or update body and returns it, adding a label to each sentry app setting as Sentry
+// does.
+type fakeIssueAlertAPI struct {
+	mu   sync.Mutex
+	rule map[string]any
+}
+
+// sentryAppSettings returns the settings of the first action in the stored rule as a name to
+// value map.
+func (f *fakeIssueAlertAPI) sentryAppSettings() map[string]any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	settings := map[string]any{}
+	actions, _ := f.rule["actions"].([]any)
+	if len(actions) == 0 {
+		return settings
+	}
+	items, _ := actions[0].(map[string]any)["settings"].([]any)
+	for _, item := range items {
+		setting := item.(map[string]any)
+		settings[setting["name"].(string)] = setting["value"]
+	}
+	return settings
+}
+
+func newFakeIssueAlertAPI(t *testing.T) (*fakeIssueAlertAPI, *httptest.Server) {
+	t.Helper()
+	f := &fakeIssueAlertAPI{}
+
+	save := func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		body["id"] = "77"
+		body["projects"] = []string{"test-project"}
+		actions, _ := body["actions"].([]any)
+		for _, action := range actions {
+			settings, _ := action.(map[string]any)["settings"].([]any)
+			for _, setting := range settings {
+				setting := setting.(map[string]any)
+				setting["label"] = "Label " + setting["value"].(string)
+			}
+		}
+		f.rule = body
+		_ = json.NewEncoder(w).Encode(body)
+	}
+
+	const rulesPath = "/api/0/projects/test-org/test-project/rules/"
+	server := newFakeSentryServer(t, func(mux *http.ServeMux) {
+		mux.HandleFunc("POST "+rulesPath, save)
+		mux.HandleFunc("PUT "+rulesPath+"77/", save)
+		mux.HandleFunc("GET "+rulesPath+"77/", func(w http.ResponseWriter, r *http.Request) {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if f.rule == nil {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"detail":"Not found"}`))
+				return
+			}
+			_ = json.NewEncoder(w).Encode(f.rule)
+		})
+		mux.HandleFunc("DELETE "+rulesPath+"77/", func(w http.ResponseWriter, r *http.Request) {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.rule = nil
+			w.WriteHeader(http.StatusAccepted)
+		})
+	})
+	return f, server
+}
+
+// issueAlertUnitTestConfig returns a config for an issue alert served by server. extra is added
+// at the top level, and body inside the sentry_issue_alert resource.
+func issueAlertUnitTestConfig(server *httptest.Server, extra, body string) string {
+	return `
+provider "sentry" {
+  base_url = "` + server.URL + `/api/"
+  token    = "test"
+}
+
+` + extra + `
+
+resource "sentry_issue_alert" "test" {
+  organization = "test-org"
+  project      = "test-project"
+  name         = "test"
+  action_match = "any"
+  filter_match = "all"
+  frequency    = 30
+
+` + body + `
+}
+`
+}
+
+// Regression test for https://github.com/jianyuan/terraform-provider-sentry/issues/917: sentry
+// app settings that are unknown during validate or plan must not fail validation, and must be
+// sent with their final value on apply.
+func TestIssueAlertResource_sentryAppSettingsUnknown(t *testing.T) {
+	t.Parallel()
+
+	testCases := map[string]struct {
+		extra func(team string) string
+		team  string
+	}{
+		// A variable is unknown while Terraform validates the config.
+		"variable": {
+			extra: func(team string) string {
+				return `variable "team" {
+  default = "` + team + `"
+}`
+			},
+			team: "var.team",
+		},
+		// Another resource's attribute is unknown until that resource is applied.
+		"resource reference": {
+			extra: func(team string) string {
+				return `resource "terraform_data" "team" {
+  input = "` + team + `"
+}`
+			},
+			team: "terraform_data.team.output",
+		},
+	}
+
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			api, server := newFakeIssueAlertAPI(t)
+			config := func(team string) string {
+				return issueAlertUnitTestConfig(server, tc.extra(team), `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+
+  actions_v2 = [{
+    notify_event_sentry_app = {
+      sentry_app_installation_uuid = "abc"
+      settings = {
+        teamId  = `+tc.team+`
+        stateId = "state-1"
+      }
+    }
+  }]
+`)
+			}
+			check := func(team string) resource.TestCheckFunc {
+				return resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("sentry_issue_alert.test", "actions_v2.0.notify_event_sentry_app.settings.teamId", team),
+					resource.TestCheckResourceAttr("sentry_issue_alert.test", "actions_v2.0.notify_event_sentry_app.settings.stateId", "state-1"),
+					func(*terraform.State) error {
+						want := map[string]any{"teamId": team, "stateId": "state-1"}
+						if got := api.sentryAppSettings(); !reflect.DeepEqual(got, want) {
+							return fmt.Errorf("sentry app settings sent to the API: got %v, want %v", got, want)
+						}
+						return nil
+					},
+				)
+			}
+
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+					// terraform_data was added in Terraform 1.4.
+					tfversion.SkipBelow(tfversion.Version1_4_0),
+				},
+				Steps: []resource.TestStep{
+					{
+						Config: config("team-1"),
+						Check:  check("team-1"),
+					},
+					// Changing the value updates the rule in place.
+					{
+						Config: config("team-2"),
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply: []plancheck.PlanCheck{
+								plancheck.ExpectResourceAction("sentry_issue_alert.test", plancheck.ResourceActionUpdate),
+							},
+						},
+						Check: check("team-2"),
+					},
+				},
+			})
+		})
+	}
+}
+
+// Elements with unknown values anywhere in them are skipped by validation, whatever the
+// condition, filter or action type and wherever the unknown value is.
+func TestIssueAlertResource_validateSkipsUnknownElements(t *testing.T) {
+	t.Parallel()
+
+	testCases := map[string]struct {
+		extra string
+		body  string
+	}{
+		"github labels": {
+			extra: `resource "terraform_data" "label" {
+  input = "bug"
+}`,
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  actions_v2 = [{
+    github_create_ticket = {
+      integration = "1"
+      repo        = "repo"
+      labels      = [terraform_data.label.output]
+    }
+  }]
+`,
+		},
+		"github enterprise labels": {
+			extra: `resource "terraform_data" "label" {
+  input = "bug"
+}`,
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  actions_v2 = [{
+    github_enterprise_create_ticket = {
+      integration = "1"
+      repo        = "repo"
+      labels      = [terraform_data.label.output]
+    }
+  }]
+`,
+		},
+		"whole action": {
+			extra: `variable "action" {
+  default = { sentry_app_installation_uuid = "abc" }
+}`,
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  actions_v2    = [{ notify_event_sentry_app = var.action }]
+`,
+		},
+		"whole list element": {
+			extra: `variable "action" {
+  default = { notify_event = {} }
+}`,
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  actions_v2    = [var.action]
+`,
+		},
+		"whole condition": {
+			extra: `variable "condition" {
+  default = {}
+}`,
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = var.condition }]
+  actions_v2    = [{ notify_event = {} }]
+`,
+		},
+		"whole filter": {
+			extra: `variable "filter" {
+  default = { value = 5 }
+}`,
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  filters_v2    = [{ issue_occurrences = var.filter }]
+  actions_v2    = [{ notify_event = {} }]
+`,
+		},
+	}
+
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, server := newFakeIssueAlertAPI(t)
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+					// terraform_data was added in Terraform 1.4.
+					tfversion.SkipBelow(tfversion.Version1_4_0),
+				},
+				Steps: []resource.TestStep{
+					{
+						Config:             issueAlertUnitTestConfig(server, tc.extra, tc.body),
+						PlanOnly:           true,
+						ExpectNonEmptyPlan: true,
+					},
+				},
+			})
+		})
+	}
+}
+
+// Known values are still validated, including next to an element that holds an unknown value.
+func TestIssueAlertResource_validateKnownInvalid(t *testing.T) {
+	t.Parallel()
+
+	const unknownSentryApp = `{
+    notify_event_sentry_app = {
+      sentry_app_installation_uuid = "abc"
+      settings = { teamId = terraform_data.team.output }
+    }
+  }`
+
+	testCases := map[string]struct {
+		body        string
+		expectError *regexp.Regexp
+	}{
+		"empty action": {
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  actions_v2    = [{}]
+`,
+			expectError: regexp.MustCompile(`Exactly one action must be set`),
+		},
+		"empty action next to unknown action": {
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  actions_v2    = [` + unknownSentryApp + `, {}]
+`,
+			// The error points at the second, empty element.
+			expectError: regexp.MustCompile(`(?s)\}, \{\}\]\n.*Exactly one action must be set`),
+		},
+		"no actions": {
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  actions_v2    = []
+`,
+			expectError: regexp.MustCompile(`You must add an action for this alert to fire`),
+		},
+		"empty condition": {
+			body: `
+  conditions_v2 = [{}]
+  actions_v2    = [` + unknownSentryApp + `]
+`,
+			expectError: regexp.MustCompile(`Exactly one condition must be set`),
+		},
+		"empty filter": {
+			body: `
+  conditions_v2 = [{ new_high_priority_issue = {} }]
+  filters_v2    = [{}]
+  actions_v2    = [` + unknownSentryApp + `]
+`,
+			expectError: regexp.MustCompile(`Exactly one filter must be set`),
+		},
+	}
+
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, server := newFakeIssueAlertAPI(t)
+			config := issueAlertUnitTestConfig(server, `resource "terraform_data" "team" {
+  input = "team-1"
+}`, tc.body)
+
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+					// terraform_data was added in Terraform 1.4.
+					tfversion.SkipBelow(tfversion.Version1_4_0),
+				},
+				Steps: []resource.TestStep{
+					{
+						Config:      config,
+						PlanOnly:    true,
+						ExpectError: tc.expectError,
+					},
+				},
+			})
+		})
 	}
 }
