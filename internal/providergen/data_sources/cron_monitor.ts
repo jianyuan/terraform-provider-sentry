@@ -45,6 +45,22 @@ export default {
       computedOptionalRequired: "computed",
     },
     {
+      name: "slug",
+      type: "string",
+      description:
+        "The slug of the monitor, which identifies it in check-ins sent by Sentry SDKs.",
+      computedOptionalRequired: "computed",
+      skipFill: true,
+    },
+    {
+      name: "is_muted",
+      type: "bool",
+      description:
+        "Whether the monitor is muted. A monitor is muted only when it has environments and all of them are muted.",
+      computedOptionalRequired: "computed",
+      skipFill: true,
+    },
+    {
       name: "description",
       type: "string",
       description: "The description of the monitor.",

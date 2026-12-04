@@ -56,6 +56,16 @@ func (d *CronMonitorDataSource) Schema(ctx context.Context, req datasource.Schem
 				Computed:            true,
 				CustomType:          supertypes.StringType{},
 			},
+			"slug": schema.StringAttribute{
+				MarkdownDescription: "The slug of the monitor, which identifies it in check-ins sent by Sentry SDKs.",
+				Computed:            true,
+				CustomType:          supertypes.StringType{},
+			},
+			"is_muted": schema.BoolAttribute{
+				MarkdownDescription: "Whether the monitor is muted. A monitor is muted only when it has environments and all of them are muted.",
+				Computed:            true,
+				CustomType:          supertypes.BoolType{},
+			},
 			"description": schema.StringAttribute{
 				MarkdownDescription: "The description of the monitor.",
 				Computed:            true,
@@ -163,6 +173,8 @@ type CronMonitorDataSourceModel struct {
 	ProjectId             supertypes.StringValue                                                   `tfsdk:"project_id"`
 	Enabled               supertypes.BoolValue                                                     `tfsdk:"enabled"`
 	Name                  supertypes.StringValue                                                   `tfsdk:"name"`
+	Slug                  supertypes.StringValue                                                   `tfsdk:"slug"`
+	IsMuted               supertypes.BoolValue                                                     `tfsdk:"is_muted"`
 	Description           supertypes.StringValue                                                   `tfsdk:"description"`
 	Owner                 supertypes.SingleNestedObjectValueOf[CronMonitorDataSourceModelOwner]    `tfsdk:"owner"`
 	CheckinMarginMinutes  supertypes.Int64Value                                                    `tfsdk:"checkin_margin_minutes"`

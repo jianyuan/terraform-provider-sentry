@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -76,6 +77,20 @@ func (r *CronMonitorResource) Schema(ctx context.Context, req resource.SchemaReq
 				MarkdownDescription: "The name of this monitor.",
 				Required:            true,
 				CustomType:          supertypes.StringType{},
+			},
+			"slug": schema.StringAttribute{
+				MarkdownDescription: "Uniquely identifies the monitor within the organization, and is used in check-ins sent by Sentry SDKs. Changing it renames the monitor in place, so update any instrumented check-in calls. Defaults to a slug derived from `name`.",
+				Optional:            true,
+				Computed:            true,
+				CustomType:          supertypes.StringType{},
+				Validators: []validator.String{
+					stringvalidator.LengthAtMost(50),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^[a-z0-9](?:_*(?:-_*)?[a-z0-9])*$`), "must contain only lowercase letters, numbers, underscores and hyphens, start and end with a letter or number, and not contain consecutive hyphens"),
+					stringvalidator.RegexMatches(regexp.MustCompile(`[^0-9]`), "must not be entirely numeric"),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"description": schema.StringAttribute{
 				MarkdownDescription: "A description of the monitor. Will be used in the resulting issue.",
@@ -186,6 +201,8 @@ func (r *CronMonitorResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
+	planned := data
+
 	body, diags := r.getCreateJSONRequestBody(ctx, data)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -213,6 +230,9 @@ func (r *CronMonitorResource) Create(ctx context.Context, req resource.CreateReq
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+
+	// Runs after the state is saved, so an error here keeps the resource in state.
+	resp.Diagnostics.Append(r.postCreate(ctx, planned, data)...)
 }
 
 func (r *CronMonitorResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -326,6 +346,7 @@ type CronMonitorResourceModel struct {
 	Project               supertypes.StringValue                                                 `tfsdk:"project"`
 	Enabled               supertypes.BoolValue                                                   `tfsdk:"enabled"`
 	Name                  supertypes.StringValue                                                 `tfsdk:"name"`
+	Slug                  supertypes.StringValue                                                 `tfsdk:"slug"`
 	Description           supertypes.StringValue                                                 `tfsdk:"description"`
 	Owner                 supertypes.SingleNestedObjectValueOf[CronMonitorResourceModelOwner]    `tfsdk:"owner"`
 	CheckinMarginMinutes  supertypes.Int64Value                                                  `tfsdk:"checkin_margin_minutes"`

@@ -674,7 +674,13 @@ func (r *${resourceName}) Create(ctx context.Context, req resource.CreateRequest
   if resp.Diagnostics.HasError() {
     return
   }
-
+${
+  resource.generate?.postCreateHook
+    ? `
+  planned := data
+`
+    : ""
+}
   body, diags := r.getCreateJSONRequestBody(ctx, data)
   resp.Diagnostics.Append(diags...)
   if resp.Diagnostics.HasError() {
@@ -704,7 +710,14 @@ func (r *${resourceName}) Create(ctx context.Context, req resource.CreateRequest
   }
 
   resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-}
+${
+  resource.generate?.postCreateHook
+    ? `
+  // Runs after the state is saved, so an error here keeps the resource in state.
+  resp.Diagnostics.Append(r.postCreate(ctx, planned, data)...)
+`
+    : ""
+}}
 
 func (r *${resourceName}) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
   var data ${modelName}
