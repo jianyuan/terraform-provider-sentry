@@ -334,6 +334,15 @@ func (r *InternalIntegrationResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
+	// The endpoint isn't scoped to an organization, and a wrong one in state would replace the integration.
+	if owner := httpResp.JSON200.Owner; owner != nil && owner.Slug != data.Organization.ValueString() {
+		resp.Diagnostics.AddError(
+			"Wrong organization",
+			fmt.Sprintf("The internal integration %q belongs to organization %q, not %q.", data.Id.ValueString(), owner.Slug, data.Organization.ValueString()),
+		)
+		return
+	}
+
 	resp.Diagnostics.Append(data.Fill(ctx, *httpResp.JSON200)...)
 	if resp.Diagnostics.HasError() {
 		return

@@ -427,6 +427,32 @@ func TestInternalIntegrationResource_importPublicIntegration(t *testing.T) {
 	})
 }
 
+func TestInternalIntegrationResource_importWrongOrganization(t *testing.T) {
+	t.Parallel()
+
+	f, server := newFakeSentryAppAPI(t)
+	f.add(map[string]any{
+		"slug": "other-app-a1b2c3", "uuid": "uuid", "name": "Other App", "author": "Other Org",
+		"status": "internal", "webhookUrl": nil, "isAlertable": false,
+		"scopes": []any{}, "events": []any{}, "webhookEvents": []any{},
+		"clientId": "client", "clientSecret": sentryMaskedValue,
+		"owner": map[string]any{"slug": "other-org"},
+	})
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:        testInternalIntegrationUnitConfig(server.URL, `name = "Other App"`),
+				ResourceName:  "sentry_internal_integration.test",
+				ImportState:   true,
+				ImportStateId: "my-org/other-app-a1b2c3",
+				ExpectError:   regexp.MustCompile(`(?s)Wrong\s+organization.*belongs\s+to\s+organization\s+"other-org"`),
+			},
+		},
+	})
+}
+
 func TestInternalIntegrationResource_forbidden(t *testing.T) {
 	t.Parallel()
 
