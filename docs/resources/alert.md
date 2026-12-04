@@ -1192,7 +1192,7 @@ Optional:
 Required:
 
 - `interval` (String) The time period in which to evaluate the value. e.g. Number of events in an issue is more than `value` in `interval`. Valid values are: `1m`, `5m`, `15m`, `1h`, `1d`, `1w`, and `30d`.
-- `value` (Number) A positive integer representing the number of events in an issue that must come in before the alert will fire.
+- `value` (Number) The condition matches when the event count for the issue is greater than this non-negative threshold.
 
 Optional:
 
