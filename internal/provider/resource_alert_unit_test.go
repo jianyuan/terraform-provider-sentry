@@ -9,10 +9,54 @@ import (
 	"github.com/jianyuan/terraform-provider-sentry/internal/sentrytypes"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	supertypes "github.com/orange-cloudavenue/terraform-plugin-framework-supertypes"
 )
+
+func TestAlertEventFrequencyCountFilterValue(t *testing.T) {
+	ctx := context.Background()
+	valuePath := path.Root("action_filters").AtListIndex(0).
+		AtName("conditions").AtListIndex(0).AtName("event_frequency_count").AtName("value")
+
+	var schemaResp resource.SchemaResponse
+	(&AlertResource{}).Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+	if schemaResp.Diagnostics.HasError() {
+		t.Fatal(schemaResp.Diagnostics)
+	}
+	attribute, diags := schemaResp.Schema.AttributeAtPath(ctx, valuePath)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	value, ok := attribute.(schema.Int64Attribute)
+	if !ok {
+		t.Fatalf("expected an integer attribute at %s, got %T", valuePath, attribute)
+	}
+
+	for _, tt := range []struct {
+		name    string
+		value   int64
+		wantErr bool
+	}{
+		{name: "negative", value: -1, wantErr: true},
+		{name: "zero", value: 0},
+		{name: "positive", value: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := validator.Int64Request{Path: valuePath, ConfigValue: types.Int64Value(tt.value)}
+			var resp validator.Int64Response
+			for _, v := range value.Validators {
+				v.ValidateInt64(ctx, req, &resp)
+			}
+			if resp.Diagnostics.HasError() != tt.wantErr {
+				t.Fatalf("validation error for value %d = %t, want %t: %v",
+					tt.value, resp.Diagnostics.HasError(), tt.wantErr, resp.Diagnostics)
+			}
+		})
+	}
+}
 
 func TestSlackActionOmitsTargetDisplayWhenNameIsNotSet(t *testing.T) {
 	var action apiclient.OrganizationWorkflowActionFilterActionSlack

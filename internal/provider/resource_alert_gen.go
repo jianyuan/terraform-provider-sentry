@@ -531,11 +531,11 @@ func (r *AlertResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 										},
 										Attributes: map[string]schema.Attribute{
 											"value": schema.Int64Attribute{
-												MarkdownDescription: "A positive integer representing the number of events in an issue that must come in before the alert will fire.",
+												MarkdownDescription: "The condition matches when the event count for the issue is greater than this non-negative threshold.",
 												Required:            true,
 												CustomType:          supertypes.Int64Type{},
 												Validators: []validator.Int64{
-													int64validator.AtLeast(1),
+													int64validator.AtLeast(0),
 												},
 											},
 											"filters": schema.ListNestedAttribute{

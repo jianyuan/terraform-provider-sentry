@@ -493,9 +493,9 @@ export default {
                   name: "value",
                   type: "int64",
                   description:
-                    "A positive integer representing the number of events in an issue that must come in before the alert will fire.",
+                    "The condition matches when the event count for the issue is greater than this non-negative threshold.",
                   computedOptionalRequired: "required",
-                  validators: ["int64validator.AtLeast(1)"],
+                  validators: ["int64validator.AtLeast(0)"],
                 },
                 {
                   name: "filters",
