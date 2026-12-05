@@ -31,6 +31,8 @@ It's best practice not to store the authentication token in plain text. As an al
 provider "sentry" {}
 ```
 
+If no token is configured and `SENTRY_AUTH_TOKEN` is not set, the provider falls back to the [Sentry CLI](https://cli.sentry.dev/) login: when the `sentry` binary is on `PATH` and logged in (`sentry auth login`) to the same host as `base_url`, the provider uses the output of `sentry auth token`.
+
 **NOTE:** Integration tokens are tied to the organization, not to a specific user. This means they cannot be used to invite or delete users, as their scopes do not include permissions at such a high level. A personal authentication token tied to your user role can perform organization member-related actions if your user role is set to Manager or Owner.
 
 ### Self-hosted Sentry
@@ -63,7 +65,7 @@ provider "sentry" {
 ### Optional
 
 - `base_url` (String) The target Sentry Base API URL in the format `https://[hostname]/api/`. The default value is `https://sentry.io/api/`. The value must be provided when working with Sentry On-Premise. The value can be sourced from the `SENTRY_BASE_URL` environment variable.
-- `token` (String, Sensitive) The authentication token used to connect to Sentry. The value can be sourced from the `SENTRY_AUTH_TOKEN` environment variable.
+- `token` (String, Sensitive) The authentication token used to connect to Sentry. The value can be sourced from the `SENTRY_AUTH_TOKEN` environment variable. If neither is set, the provider uses the [Sentry CLI](https://cli.sentry.dev/) login when the `sentry` binary is on `PATH` and is logged in to the same host as `base_url`.
 
 
 

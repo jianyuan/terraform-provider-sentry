@@ -24,7 +24,9 @@ func NewProvider(version string) func() *schema.Provider {
 			Schema: map[string]*schema.Schema{
 				"token": {
 					Description: "The authentication token used to connect to Sentry. The value can be sourced from " +
-						"the `SENTRY_AUTH_TOKEN` environment variable.",
+						"the `SENTRY_AUTH_TOKEN` environment variable. If neither is set, the provider uses the " +
+						"[Sentry CLI](https://cli.sentry.dev/) login when the `sentry` binary is on `PATH` and is " +
+						"logged in to the same host as `base_url`.",
 					Type:        schema.TypeString,
 					Optional:    true,
 					DefaultFunc: schema.MultiEnvDefaultFunc([]string{"SENTRY_AUTH_TOKEN", "SENTRY_TOKEN"}, nil),
@@ -64,11 +66,16 @@ func NewProvider(version string) func() *schema.Provider {
 
 func configure(version string, p *schema.Provider) func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
 	return func(ctx context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
+		baseUrl := d.Get("base_url").(string)
+		token := d.Get("token").(string)
+		if token == "" {
+			token = sentryclient.TokenFromCLI(ctx, baseUrl)
+		}
+
 		config := sentryclient.Config{
 			UserAgent: p.UserAgent("terraform-provider-sentry", version),
-			Token:     d.Get("token").(string),
+			Token:     token,
 		}
-		baseUrl := d.Get("base_url").(string)
 
 		httpClient := config.HttpClient(ctx)
 

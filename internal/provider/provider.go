@@ -46,7 +46,7 @@ func (p *SentryProvider) Schema(ctx context.Context, req provider.SchemaRequest,
 	resp.Schema = schema.Schema{
 		Attributes: map[string]schema.Attribute{
 			"token": schema.StringAttribute{
-				MarkdownDescription: "The authentication token used to connect to Sentry. The value can be sourced from the `SENTRY_AUTH_TOKEN` environment variable.",
+				MarkdownDescription: "The authentication token used to connect to Sentry. The value can be sourced from the `SENTRY_AUTH_TOKEN` environment variable. If neither is set, the provider uses the [Sentry CLI](https://cli.sentry.dev/) login when the `sentry` binary is on `PATH` and is logged in to the same host as `base_url`.",
 				Optional:            true,
 				Sensitive:           true,
 			},
@@ -82,6 +82,10 @@ func (p *SentryProvider) Configure(ctx context.Context, req provider.ConfigureRe
 		baseUrl = v
 	} else {
 		baseUrl = "https://sentry.io/api/"
+	}
+
+	if token == "" {
+		token = sentryclient.TokenFromCLI(ctx, baseUrl)
 	}
 
 	config := sentryclient.Config{
