@@ -9,10 +9,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
 	"github.com/hashicorp/terraform-plugin-framework/function"
+	"github.com/hashicorp/terraform-plugin-framework/list"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/jianyuan/go-sentry/v2/sentry"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
 	"github.com/jianyuan/terraform-provider-sentry/internal/providerdata"
@@ -22,6 +24,7 @@ import (
 var _ provider.Provider = &SentryProvider{}
 var _ provider.ProviderWithEphemeralResources = &SentryProvider{}
 var _ provider.ProviderWithFunctions = &SentryProvider{}
+var _ provider.ProviderWithListResources = &SentryProvider{}
 
 // SentryProvider defines the provider implementation.
 type SentryProvider struct {
@@ -29,6 +32,22 @@ type SentryProvider struct {
 	// provider is built and ran locally, and "test" when running acceptance
 	// testing.
 	version string
+
+	// sdkProviderServer is the upgraded SDKv2 provider server that is muxed
+	// with this provider. List resources for SDKv2 resources read the
+	// resource and identity schemas from it.
+	sdkProviderServer tfprotov6.ProviderServer
+}
+
+// Option configures the provider.
+type Option func(*SentryProvider)
+
+// WithSDKProviderServer gives the provider the upgraded SDKv2 provider server
+// it is muxed with, which enables list resources for SDKv2 resources.
+func WithSDKProviderServer(server tfprotov6.ProviderServer) Option {
+	return func(p *SentryProvider) {
+		p.sdkProviderServer = server
+	}
 }
 
 // SentryProviderModel describes the provider data model.
@@ -137,6 +156,7 @@ func (p *SentryProvider) Configure(ctx context.Context, req provider.ConfigureRe
 	resp.DataSourceData = providerData
 	resp.ResourceData = providerData
 	resp.EphemeralResourceData = providerData
+	resp.ListResourceData = providerData
 }
 
 func (p *SentryProvider) Resources(ctx context.Context) []func() resource.Resource {
@@ -185,6 +205,19 @@ func (p *SentryProvider) EphemeralResources(ctx context.Context) []func() epheme
 	}
 }
 
+func (p *SentryProvider) ListResources(ctx context.Context) []func() list.ListResource {
+	if p.sdkProviderServer == nil {
+		return nil
+	}
+
+	sdkSchemas := newSdkResourceSchemas(p.sdkProviderServer)
+
+	// Please keep the list resources sorted by name.
+	return []func() list.ListResource{
+		NewTeamListResource(sdkSchemas),
+	}
+}
+
 func (p *SentryProvider) Functions(ctx context.Context) []func() function.Function {
 	return []func() function.Function{
 		NewAssertionFunction,
@@ -201,10 +234,14 @@ func (p *SentryProvider) Functions(ctx context.Context) []func() function.Functi
 	}
 }
 
-func New(version string) func() provider.Provider {
+func New(version string, opts ...Option) func() provider.Provider {
 	return func() provider.Provider {
-		return &SentryProvider{
+		p := &SentryProvider{
 			version: version,
 		}
+		for _, opt := range opts {
+			opt(p)
+		}
+		return p
 	}
 }

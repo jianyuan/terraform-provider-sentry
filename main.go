@@ -41,7 +41,7 @@ func main() {
 		sentry.NewProvider(version)().GRPCProvider,
 	))
 	providers := []func() tfprotov6.ProviderServer{
-		providerserver.NewProtocol6(provider.New(version)()),
+		providerserver.NewProtocol6(provider.New(version, provider.WithSDKProviderServer(upgradedSdkProvider))()),
 		func() tfprotov6.ProviderServer {
 			return upgradedSdkProvider
 		},
