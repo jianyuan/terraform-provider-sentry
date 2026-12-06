@@ -12,7 +12,7 @@ import (
 	"github.com/jianyuan/terraform-provider-sentry/internal/acctest"
 )
 
-func TestAccAllTeamsDataSource(t *testing.T) {
+func TestAccAllTeamsDataSource_basic(t *testing.T) {
 	rn := "data.sentry_all_teams.test"
 
 	resource.ParallelTest(t, resource.TestCase{
