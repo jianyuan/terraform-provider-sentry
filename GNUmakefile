@@ -1,6 +1,6 @@
 SWEEP ?= cloud
 SWEEP_TIMEOUT ?= 360m
-TESTACC_PARALLEL ?= 8
+TESTACC_PARALLEL ?= 32
 
 default: fmt lint install generate
 
@@ -33,7 +33,7 @@ test:
 
 .PHONY: testacc
 testacc:
-	TF_ACC=1 go test ./... -v -cover -timeout 120m -parallel=$(TESTACC_PARALLEL) $(TESTARGS)
+	TF_ACC=1 go test ./... -v -cover -timeout 120m -p 2 -parallel=$(TESTACC_PARALLEL) $(TESTARGS)
 
 .PHONY: sweep
 sweep:
