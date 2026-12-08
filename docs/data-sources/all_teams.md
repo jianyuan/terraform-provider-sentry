@@ -49,6 +49,6 @@ check "all_teams_managed" {
 
 Read-Only:
 
-- `internal_id` (String) The internal ID of this team.
+- `id` (String) The ID of this team.
 - `name` (String) The name of this team.
 - `slug` (String) The slug of this team.

@@ -29,9 +29,9 @@ export default {
       sourceAttribute: [],
       attributes: [
         {
-          name: "internal_id",
+          name: "id",
           type: "string",
-          description: "The internal ID of this team.",
+          description: "The ID of this team.",
           computedOptionalRequired: "computed",
           sourceAttribute: ["Id"],
         },

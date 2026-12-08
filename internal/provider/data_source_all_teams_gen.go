@@ -44,8 +44,8 @@ func (d *AllTeamsDataSource) Schema(ctx context.Context, req datasource.SchemaRe
 				CustomType:          supertypes.NewSetNestedObjectTypeOf[AllTeamsDataSourceModelTeamsItem](ctx),
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"internal_id": schema.StringAttribute{
-							MarkdownDescription: "The internal ID of this team.",
+						"id": schema.StringAttribute{
+							MarkdownDescription: "The ID of this team.",
 							Computed:            true,
 							CustomType:          supertypes.StringType{},
 						},
@@ -127,13 +127,13 @@ func (m *AllTeamsDataSourceModel) Fill(ctx context.Context, data []apiclient.Tea
 }
 
 type AllTeamsDataSourceModelTeamsItem struct {
-	InternalId supertypes.StringValue `tfsdk:"internal_id"`
-	Slug       supertypes.StringValue `tfsdk:"slug"`
-	Name       supertypes.StringValue `tfsdk:"name"`
+	Id   supertypes.StringValue `tfsdk:"id"`
+	Slug supertypes.StringValue `tfsdk:"slug"`
+	Name supertypes.StringValue `tfsdk:"name"`
 }
 
 func (m *AllTeamsDataSourceModelTeamsItem) Fill(ctx context.Context, data apiclient.Team) (diags diag.Diagnostics) {
-	m.InternalId = supertypes.NewStringValue(data.Id)
+	m.Id = supertypes.NewStringValue(data.Id)
 	m.Slug = supertypes.NewStringValue(data.Slug)
 	m.Name = supertypes.NewStringValue(data.Name)
 

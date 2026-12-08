@@ -25,9 +25,9 @@ func TestAccAllTeamsDataSource_basic(t *testing.T) {
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("organization"), knownvalue.StringExact(acctest.TestOrganization)),
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("teams"), knownvalue.SetPartial([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							"internal_id": knownvalue.StringRegexp(regexp.MustCompile(`^\d+$`)),
-							"slug":        knownvalue.StringExact(acctest.TestTeam.Slug),
-							"name":        knownvalue.StringExact(acctest.TestTeam.Name),
+							"id":   knownvalue.StringRegexp(regexp.MustCompile(`^\d+$`)),
+							"slug": knownvalue.StringExact(acctest.TestTeam.Slug),
+							"name": knownvalue.StringExact(acctest.TestTeam.Name),
 						}),
 					})),
 				},

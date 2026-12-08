@@ -73,7 +73,7 @@ func TestAllTeamsDataSourceRead_paginates(t *testing.T) {
 	}
 	got := map[string]string{}
 	for _, team := range teams {
-		got[team.Slug.ValueString()] = team.InternalId.ValueString() + "/" + team.Name.ValueString()
+		got[team.Slug.ValueString()] = team.Id.ValueString() + "/" + team.Name.ValueString()
 	}
 	want := map[string]string{"alpha": "1/Alpha", "beta": "2/Beta"}
 	if len(got) != len(want) || got["alpha"] != want["alpha"] || got["beta"] != want["beta"] {
