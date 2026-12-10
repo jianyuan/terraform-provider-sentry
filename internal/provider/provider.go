@@ -152,6 +152,7 @@ func (p *SentryProvider) Resources(ctx context.Context) []func() resource.Resour
 		NewExternalTeamResource,
 		NewIntegrationOpsgenie,
 		NewIntegrationPagerDuty,
+		NewInternalIntegrationResource,
 		NewIssueAlertResource,
 		NewNotificationActionResource,
 		NewOrganizationAuthTokenResource,
