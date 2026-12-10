@@ -21,7 +21,29 @@ func resourceSentryTeam() *schema.Resource {
 		UpdateContext: resourceSentryTeamUpdate,
 		DeleteContext: resourceSentryTeamDelete,
 		Importer: &schema.ResourceImporter{
-			StateContext: importOrganizationAndID,
+			StateContext: importSentryTeam,
+		},
+
+		Identity: &schema.ResourceIdentity{
+			SchemaFunc: func() map[string]*schema.Schema {
+				return map[string]*schema.Schema{
+					"organization": {
+						Description:       "The slug of the organization the team belongs to.",
+						Type:              schema.TypeString,
+						RequiredForImport: true,
+					},
+					"slug": {
+						Description:       "The slug of the team.",
+						Type:              schema.TypeString,
+						RequiredForImport: true,
+					},
+				}
+			},
+		},
+
+		// The slug can be renamed in place, which changes the identity.
+		ResourceBehavior: schema.ResourceBehavior{
+			MutableIdentity: true,
 		},
 
 		Schema: map[string]*schema.Schema{
@@ -118,7 +140,41 @@ func resourceSentryTeamRead(ctx context.Context, d *schema.ResourceData, meta in
 		d.Set("is_member", team.IsMember),
 		d.Set("team_id", team.ID), // Deprecated
 	)
-	return diag.FromErr(err)
+	if err != nil {
+		return diag.FromErr(err)
+	}
+
+	identity, err := d.Identity()
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	return diag.FromErr(errors.Join(
+		identity.Set("organization", org),
+		identity.Set("slug", team.Slug),
+	))
+}
+
+// importSentryTeam imports a team by an `organization/slug` ID or by identity.
+func importSentryTeam(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+	if d.Id() != "" {
+		return importOrganizationAndID(ctx, d, meta)
+	}
+
+	identity, err := d.Identity()
+	if err != nil {
+		return nil, err
+	}
+	org, _ := identity.Get("organization").(string)
+	slug, _ := identity.Get("slug").(string)
+	if org == "" || slug == "" {
+		return nil, errors.New("importing a team by identity requires both organization and slug")
+	}
+
+	d.SetId(slug)
+	if err := d.Set("organization", org); err != nil {
+		return nil, err
+	}
+	return []*schema.ResourceData{d}, nil
 }
 
 func resourceSentryTeamUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {

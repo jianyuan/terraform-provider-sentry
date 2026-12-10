@@ -27,7 +27,7 @@ var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServe
 			sentry.NewProvider(acctest.ProviderVersion)().GRPCProvider,
 		))
 		providers := []func() tfprotov6.ProviderServer{
-			providerserver.NewProtocol6(New(acctest.ProviderVersion)()),
+			providerserver.NewProtocol6(New(acctest.ProviderVersion, WithSDKProviderServer(upgradedSdkProvider))()),
 			func() tfprotov6.ProviderServer {
 				return upgradedSdkProvider
 			},
