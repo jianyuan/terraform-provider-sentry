@@ -3077,6 +3077,15 @@ type Team struct {
 	Slug          string           `json:"slug"`
 }
 
+// TeamMember defines model for TeamMember.
+type TeamMember struct {
+	Email    string                    `json:"email"`
+	Id       string                    `json:"id"`
+	Name     string                    `json:"name"`
+	TeamRole nullable.Nullable[string] `json:"teamRole"`
+	TeamSlug string                    `json:"teamSlug"`
+}
+
 // TeamRole defines model for TeamRole.
 type TeamRole struct {
 	Role     nullable.Nullable[string] `json:"role"`
@@ -3355,6 +3364,11 @@ type UpdateProjectRuleJSONBody struct {
 	Name        string                 `json:"name"`
 	Owner       *string                `json:"owner,omitempty"`
 	Projects    []string               `json:"projects"`
+}
+
+// ListOrganizationTeamMembersParams defines parameters for ListOrganizationTeamMembers.
+type ListOrganizationTeamMembersParams struct {
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // CreateOrganizationTeamProjectJSONBody defines body for CreateOrganizationTeamProject for application/json ContentType.
@@ -8377,6 +8391,11 @@ type ClientInterface interface {
 	// Corresponds with PUT /0/teams/{organization_id_or_slug}/{team_id_or_slug}/external-teams/{external_team_id}/ (the `UpdateTeamExternalTeam` operationId).
 	UpdateTeamExternalTeam(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, externalTeamId string, body UpdateTeamExternalTeamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListOrganizationTeamMembers List a Team's Members
+	//
+	// Corresponds with GET /0/teams/{organization_id_or_slug}/{team_id_or_slug}/members/ (the `ListOrganizationTeamMembers` operationId).
+	ListOrganizationTeamMembers(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, params *ListOrganizationTeamMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateOrganizationTeamProjectWithBody Create a Project
 	//
 	// Takes any type of body and a specified content type.
@@ -9738,6 +9757,21 @@ func (c *Client) UpdateTeamExternalTeamWithBody(ctx context.Context, organizatio
 // Corresponds with PUT /0/teams/{organization_id_or_slug}/{team_id_or_slug}/external-teams/{external_team_id}/ (the `UpdateTeamExternalTeam` operationId).
 func (c *Client) UpdateTeamExternalTeam(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, externalTeamId string, body UpdateTeamExternalTeamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateTeamExternalTeamRequest(c.Server, organizationIdOrSlug, teamIdOrSlug, externalTeamId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListOrganizationTeamMembers List a Team's Members
+//
+// Corresponds with GET /0/teams/{organization_id_or_slug}/{team_id_or_slug}/members/ (the `ListOrganizationTeamMembers` operationId).
+func (c *Client) ListOrganizationTeamMembers(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, params *ListOrganizationTeamMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOrganizationTeamMembersRequest(c.Server, organizationIdOrSlug, teamIdOrSlug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12849,6 +12883,74 @@ func NewUpdateTeamExternalTeamRequestWithBody(server string, organizationIdOrSlu
 	return req, nil
 }
 
+// NewListOrganizationTeamMembersRequest constructs an http.Request for the ListOrganizationTeamMembers method
+func NewListOrganizationTeamMembersRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, params *ListOrganizationTeamMembersParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "team_id_or_slug", teamIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/teams/" + pathParam0 + "/" + pathParam1 + "/members/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCreateOrganizationTeamProjectRequest calls the generic CreateOrganizationTeamProject builder with application/json body
 func NewCreateOrganizationTeamProjectRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, body CreateOrganizationTeamProjectJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13534,6 +13636,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /0/teams/{organization_id_or_slug}/{team_id_or_slug}/external-teams/{external_team_id}/ (the `UpdateTeamExternalTeam` operationId).
 	UpdateTeamExternalTeamWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, externalTeamId string, body UpdateTeamExternalTeamJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTeamExternalTeamResponse, error)
+
+	// ListOrganizationTeamMembersWithResponse List a Team's Members
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /0/teams/{organization_id_or_slug}/{team_id_or_slug}/members/ (the `ListOrganizationTeamMembers` operationId).
+	ListOrganizationTeamMembersWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, params *ListOrganizationTeamMembersParams, reqEditors ...RequestEditorFn) (*ListOrganizationTeamMembersResponse, error)
 
 	// CreateOrganizationTeamProjectWithBodyWithResponse Create a Project
 	//
@@ -15923,6 +16032,47 @@ func (r UpdateTeamExternalTeamResponse) ContentType() string {
 	return ""
 }
 
+type ListOrganizationTeamMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]TeamMember
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListOrganizationTeamMembersResponse) GetJSON200() *[]TeamMember {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListOrganizationTeamMembersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOrganizationTeamMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOrganizationTeamMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOrganizationTeamMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CreateOrganizationTeamProjectResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17054,6 +17204,19 @@ func (c *ClientWithResponses) UpdateTeamExternalTeamWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseUpdateTeamExternalTeamResponse(rsp)
+}
+
+// ListOrganizationTeamMembersWithResponse List a Team's Members
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /0/teams/{organization_id_or_slug}/{team_id_or_slug}/members/ (the `ListOrganizationTeamMembers` operationId).
+func (c *ClientWithResponses) ListOrganizationTeamMembersWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, teamIdOrSlug TeamIdOrSlug, params *ListOrganizationTeamMembersParams, reqEditors ...RequestEditorFn) (*ListOrganizationTeamMembersResponse, error) {
+	rsp, err := c.ListOrganizationTeamMembers(ctx, organizationIdOrSlug, teamIdOrSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOrganizationTeamMembersResponse(rsp)
 }
 
 // CreateOrganizationTeamProjectWithBodyWithResponse Create a Project
@@ -18888,6 +19051,41 @@ func ParseUpdateTeamExternalTeamResponse(rsp *http.Response) (*UpdateTeamExterna
 		response.JSON200 = &dest
 
 	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseListOrganizationTeamMembersResponse parses an HTTP response from a ListOrganizationTeamMembersWithResponse call
+func ParseListOrganizationTeamMembersResponse(rsp *http.Response) (*ListOrganizationTeamMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOrganizationTeamMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []TeamMember
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 401:
 		break // No content-type
 
 	case rsp.StatusCode == 403:
