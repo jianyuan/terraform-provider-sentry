@@ -399,7 +399,10 @@ var Platforms = []string{
 	"ruby-rack",
 	"ruby-rails",
 	"rust",
+	"rust-actix",
+	"rust-axum",
 	"rust-laravel",
+	"rust-tracing",
 	"unity",
 	"unreal",
 	"xbox",
@@ -1123,16 +1126,18 @@ var SnubaQueryEventTypes = []string{
 	"trace_item_span",
 	"trace_item_log",
 	"trace_item_metric",
+	"trace_item_enrichment",
 }
 
 // https://github.com/getsentry/sentry/blob/master/src/sentry/snuba/models.py
 var SnubaQueryEventTypeNameToId = map[string]int64{
-	"error":             0,
-	"default":           1,
-	"transaction":       2,
-	"trace_item_span":   3,
-	"trace_item_log":    4,
-	"trace_item_metric": 5,
+	"error":                 0,
+	"default":               1,
+	"transaction":           2,
+	"trace_item_span":       3,
+	"trace_item_log":        4,
+	"trace_item_metric":     5,
+	"trace_item_enrichment": 6,
 }
 
 // https://github.com/getsentry/sentry/blob/master/src/sentry/snuba/models.py
@@ -1143,6 +1148,7 @@ var SnubaQueryEventTypeIdToName = map[int64]string{
 	3: "trace_item_span",
 	4: "trace_item_log",
 	5: "trace_item_metric",
+	6: "trace_item_enrichment",
 }
 
 // https://github.com/getsentry/sentry/blob/master/src/sentry/snuba/dataset.py
