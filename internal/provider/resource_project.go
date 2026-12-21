@@ -25,6 +25,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/jianyuan/terraform-plugin-framework-utils/fwdiag"
+	"github.com/jianyuan/terraform-plugin-framework-utils/fwtypes"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
 	"github.com/jianyuan/terraform-provider-sentry/internal/diagutils"
 	intresource "github.com/jianyuan/terraform-provider-sentry/internal/resource"
@@ -891,7 +892,21 @@ func (r *ProjectResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	resp.Diagnostics.Append(data.Fill(ctx, *httpResp.JSON200)...)
+	project := *httpResp.JSON200
+
+	// Sentry returns an empty security token to callers without project:write or
+	// project:admin. Keep the known one, so that a plan made with a read-only
+	// token can be applied with a write token.
+	if project.SecurityToken == "" && fwtypes.IsKnown(data.ClientSecurity) {
+		var clientSecurity ProjectClientSecurityResourceModel
+		resp.Diagnostics.Append(data.ClientSecurity.As(ctx, &clientSecurity, basetypes.ObjectAsOptions{})...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		project.SecurityToken = clientSecurity.SecurityToken.ValueString()
+	}
+
+	resp.Diagnostics.Append(data.Fill(ctx, project)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
