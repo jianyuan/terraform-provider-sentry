@@ -75,6 +75,77 @@ paths:
           description: Forbidden
         "404":
           description: Not Found
+  /0/organizations/{organization_id_or_slug}/external-users/:
+    parameters:
+      - $ref: "#/components/parameters/organization_id_or_slug"
+    post:
+      summary: Create an External User
+      operationId: createOrganizationExternalUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExternalUser"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExternalUser"
+        "400":
+          description: Bad Request
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+  /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/:
+    parameters:
+      - $ref: "#/components/parameters/organization_id_or_slug"
+      - name: external_user_id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      summary: Update an External User
+      operationId: updateOrganizationExternalUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateExternalUser"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExternalUser"
+        "400":
+          description: Bad Request
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+    delete:
+      summary: Delete an External User
+      operationId: deleteOrganizationExternalUser
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
   /0/organizations/{organization_id_or_slug}/teams/:
     parameters:
       - $ref: "#/components/parameters/organization_id_or_slug"
@@ -1757,6 +1828,67 @@ components:
         relayPiiConfig:
           type: string
           nullable: true
+    CreateExternalUser:
+      type: object
+      required:
+        - user_id
+        - external_name
+        - provider
+        - integration_id
+        - id
+      properties:
+        user_id:
+          type: integer
+        external_name:
+          type: string
+        provider:
+          type: string
+        integration_id:
+          type: integer
+        id:
+          type: integer
+        external_id:
+          type: string
+    UpdateExternalUser:
+      type: object
+      required:
+        - user_id
+        - external_name
+        - provider
+        - integration_id
+        - id
+      properties:
+        user_id:
+          type: integer
+        external_name:
+          type: string
+        provider:
+          type: string
+        integration_id:
+          type: integer
+        id:
+          type: integer
+        external_id:
+          type: string
+    ExternalUser:
+      type: object
+      required:
+        - id
+        - userId
+        - externalName
+        - provider
+        - integrationId
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        externalName:
+          type: string
+        provider:
+          type: string
+        integrationId:
+          type: string
     OrganizationMember:
       type: object
       required:

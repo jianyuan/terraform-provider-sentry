@@ -1487,6 +1487,16 @@ func (e ListProjectClientKeysParamsStatus) Valid() bool {
 	}
 }
 
+// CreateExternalUser defines model for CreateExternalUser.
+type CreateExternalUser struct {
+	ExternalId    *string `json:"external_id,omitempty"`
+	ExternalName  string  `json:"external_name"`
+	Id            int     `json:"id"`
+	IntegrationId int     `json:"integration_id"`
+	Provider      string  `json:"provider"`
+	UserId        int     `json:"user_id"`
+}
+
 // ExternalActor defines model for ExternalActor.
 type ExternalActor struct {
 	ExternalId    *string `json:"externalId,omitempty"`
@@ -1504,6 +1514,15 @@ type ExternalActorRequest struct {
 	ExternalName  string                    `json:"external_name"`
 	IntegrationId int64                     `json:"integration_id"`
 	Provider      string                    `json:"provider"`
+}
+
+// ExternalUser defines model for ExternalUser.
+type ExternalUser struct {
+	ExternalName  string `json:"externalName"`
+	Id            string `json:"id"`
+	IntegrationId string `json:"integrationId"`
+	Provider      string `json:"provider"`
+	UserId        string `json:"userId"`
 }
 
 // OrgAuthToken defines model for OrgAuthToken.
@@ -3094,6 +3113,16 @@ type TeamRoleListItem struct {
 	Scopes           []string `json:"scopes"`
 }
 
+// UpdateExternalUser defines model for UpdateExternalUser.
+type UpdateExternalUser struct {
+	ExternalId    *string `json:"external_id,omitempty"`
+	ExternalName  string  `json:"external_name"`
+	Id            int     `json:"id"`
+	IntegrationId int     `json:"integration_id"`
+	Provider      string  `json:"provider"`
+	UserId        int     `json:"user_id"`
+}
+
 // UpdateOrganizationWorkflowRequest defines model for UpdateOrganizationWorkflowRequest.
 type UpdateOrganizationWorkflowRequest struct {
 	ActionFilters []OrganizationWorkflowActionFilter `json:"actionFilters"`
@@ -3373,6 +3402,12 @@ type CreateOrganizationCodeMappingJSONRequestBody CreateOrganizationCodeMappingJ
 
 // UpdateProjectMonitorJSONRequestBody defines body for UpdateProjectMonitor for application/json ContentType.
 type UpdateProjectMonitorJSONRequestBody = ProjectMonitorRequest
+
+// CreateOrganizationExternalUserJSONRequestBody defines body for CreateOrganizationExternalUser for application/json ContentType.
+type CreateOrganizationExternalUserJSONRequestBody = CreateExternalUser
+
+// UpdateOrganizationExternalUserJSONRequestBody defines body for UpdateOrganizationExternalUser for application/json ContentType.
+type UpdateOrganizationExternalUserJSONRequestBody = UpdateExternalUser
 
 // UpdateOrganizationIntegrationJSONRequestBody defines body for UpdateOrganizationIntegration for application/json ContentType.
 type UpdateOrganizationIntegrationJSONRequestBody UpdateOrganizationIntegrationJSONBody
@@ -7933,6 +7968,39 @@ type ClientInterface interface {
 	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/detectors/{detector_id}/ (the `UpdateProjectMonitor` operationId).
 	UpdateProjectMonitor(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, detectorId DetectorId, body UpdateProjectMonitorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateOrganizationExternalUserWithBody Create an External User
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /0/organizations/{organization_id_or_slug}/external-users/ (the `CreateOrganizationExternalUser` operationId).
+	CreateOrganizationExternalUserWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateOrganizationExternalUser Create an External User
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /0/organizations/{organization_id_or_slug}/external-users/ (the `CreateOrganizationExternalUser` operationId).
+	CreateOrganizationExternalUser(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, body CreateOrganizationExternalUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteOrganizationExternalUser Delete an External User
+	//
+	// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `DeleteOrganizationExternalUser` operationId).
+	DeleteOrganizationExternalUser(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrganizationExternalUserWithBody Update an External User
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `UpdateOrganizationExternalUser` operationId).
+	UpdateOrganizationExternalUserWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrganizationExternalUser Update an External User
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `UpdateOrganizationExternalUser` operationId).
+	UpdateOrganizationExternalUser(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, body UpdateOrganizationExternalUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrganizationIntegrations List Organization Integrations
 	//
 	// Corresponds with GET /0/organizations/{organization_id_or_slug}/integrations/ (the `ListOrganizationIntegrations` operationId).
@@ -8574,6 +8642,89 @@ func (c *Client) UpdateProjectMonitorWithBody(ctx context.Context, organizationI
 // Corresponds with PUT /0/organizations/{organization_id_or_slug}/detectors/{detector_id}/ (the `UpdateProjectMonitor` operationId).
 func (c *Client) UpdateProjectMonitor(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, detectorId DetectorId, body UpdateProjectMonitorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateProjectMonitorRequest(c.Server, organizationIdOrSlug, detectorId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateOrganizationExternalUserWithBody Create an External User
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /0/organizations/{organization_id_or_slug}/external-users/ (the `CreateOrganizationExternalUser` operationId).
+func (c *Client) CreateOrganizationExternalUserWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateOrganizationExternalUserRequestWithBody(c.Server, organizationIdOrSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateOrganizationExternalUser Create an External User
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /0/organizations/{organization_id_or_slug}/external-users/ (the `CreateOrganizationExternalUser` operationId).
+func (c *Client) CreateOrganizationExternalUser(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, body CreateOrganizationExternalUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateOrganizationExternalUserRequest(c.Server, organizationIdOrSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteOrganizationExternalUser Delete an External User
+//
+// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `DeleteOrganizationExternalUser` operationId).
+func (c *Client) DeleteOrganizationExternalUser(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteOrganizationExternalUserRequest(c.Server, organizationIdOrSlug, externalUserId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrganizationExternalUserWithBody Update an External User
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `UpdateOrganizationExternalUser` operationId).
+func (c *Client) UpdateOrganizationExternalUserWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrganizationExternalUserRequestWithBody(c.Server, organizationIdOrSlug, externalUserId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrganizationExternalUser Update an External User
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `UpdateOrganizationExternalUser` operationId).
+func (c *Client) UpdateOrganizationExternalUser(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, body UpdateOrganizationExternalUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrganizationExternalUserRequest(c.Server, organizationIdOrSlug, externalUserId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10180,6 +10331,148 @@ func NewUpdateProjectMonitorRequestWithBody(server string, organizationIdOrSlug 
 	}
 
 	operationPath := "/0/organizations/" + pathParam0 + "/detectors/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCreateOrganizationExternalUserRequest calls the generic CreateOrganizationExternalUser builder with application/json body
+func NewCreateOrganizationExternalUserRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, body CreateOrganizationExternalUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateOrganizationExternalUserRequestWithBody(server, organizationIdOrSlug, "application/json", bodyReader)
+}
+
+// NewCreateOrganizationExternalUserRequestWithBody constructs an http.Request for the CreateOrganizationExternalUser method, with any body, and a specified content type
+func NewCreateOrganizationExternalUserRequestWithBody(server string, organizationIdOrSlug OrganizationIdOrSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/" + pathParam0 + "/external-users/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteOrganizationExternalUserRequest constructs an http.Request for the DeleteOrganizationExternalUser method
+func NewDeleteOrganizationExternalUserRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "external_user_id", externalUserId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/" + pathParam0 + "/external-users/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateOrganizationExternalUserRequest calls the generic UpdateOrganizationExternalUser builder with application/json body
+func NewUpdateOrganizationExternalUserRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, body UpdateOrganizationExternalUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateOrganizationExternalUserRequestWithBody(server, organizationIdOrSlug, externalUserId, "application/json", bodyReader)
+}
+
+// NewUpdateOrganizationExternalUserRequestWithBody constructs an http.Request for the UpdateOrganizationExternalUser method, with any body, and a specified content type
+func NewUpdateOrganizationExternalUserRequestWithBody(server string, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "external_user_id", externalUserId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/" + pathParam0 + "/external-users/" + pathParam1 + "/"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -13031,6 +13324,41 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/detectors/{detector_id}/ (the `UpdateProjectMonitor` operationId).
 	UpdateProjectMonitorWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, detectorId DetectorId, body UpdateProjectMonitorJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateProjectMonitorResponse, error)
 
+	// CreateOrganizationExternalUserWithBodyWithResponse Create an External User
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/organizations/{organization_id_or_slug}/external-users/ (the `CreateOrganizationExternalUser` operationId).
+	CreateOrganizationExternalUserWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateOrganizationExternalUserResponse, error)
+
+	// CreateOrganizationExternalUserWithResponse Create an External User
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/organizations/{organization_id_or_slug}/external-users/ (the `CreateOrganizationExternalUser` operationId).
+	CreateOrganizationExternalUserWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, body CreateOrganizationExternalUserJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOrganizationExternalUserResponse, error)
+
+	// DeleteOrganizationExternalUserWithResponse Delete an External User
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `DeleteOrganizationExternalUser` operationId).
+	DeleteOrganizationExternalUserWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, reqEditors ...RequestEditorFn) (*DeleteOrganizationExternalUserResponse, error)
+
+	// UpdateOrganizationExternalUserWithBodyWithResponse Update an External User
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `UpdateOrganizationExternalUser` operationId).
+	UpdateOrganizationExternalUserWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrganizationExternalUserResponse, error)
+
+	// UpdateOrganizationExternalUserWithResponse Update an External User
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `UpdateOrganizationExternalUser` operationId).
+	UpdateOrganizationExternalUserWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, body UpdateOrganizationExternalUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationExternalUserResponse, error)
+
 	// ListOrganizationIntegrationsWithResponse List Organization Integrations
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -13892,6 +14220,122 @@ func (r UpdateProjectMonitorResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateProjectMonitorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateOrganizationExternalUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ExternalUser
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateOrganizationExternalUserResponse) GetJSON201() *ExternalUser {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateOrganizationExternalUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateOrganizationExternalUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateOrganizationExternalUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateOrganizationExternalUserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteOrganizationExternalUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteOrganizationExternalUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteOrganizationExternalUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteOrganizationExternalUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteOrganizationExternalUserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateOrganizationExternalUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExternalUser
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateOrganizationExternalUserResponse) GetJSON200() *ExternalUser {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateOrganizationExternalUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateOrganizationExternalUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateOrganizationExternalUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateOrganizationExternalUserResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16120,6 +16564,71 @@ func (c *ClientWithResponses) UpdateProjectMonitorWithResponse(ctx context.Conte
 	return ParseUpdateProjectMonitorResponse(rsp)
 }
 
+// CreateOrganizationExternalUserWithBodyWithResponse Create an External User
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/organizations/{organization_id_or_slug}/external-users/ (the `CreateOrganizationExternalUser` operationId).
+func (c *ClientWithResponses) CreateOrganizationExternalUserWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateOrganizationExternalUserResponse, error) {
+	rsp, err := c.CreateOrganizationExternalUserWithBody(ctx, organizationIdOrSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateOrganizationExternalUserResponse(rsp)
+}
+
+// CreateOrganizationExternalUserWithResponse Create an External User
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/organizations/{organization_id_or_slug}/external-users/ (the `CreateOrganizationExternalUser` operationId).
+func (c *ClientWithResponses) CreateOrganizationExternalUserWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, body CreateOrganizationExternalUserJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOrganizationExternalUserResponse, error) {
+	rsp, err := c.CreateOrganizationExternalUser(ctx, organizationIdOrSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateOrganizationExternalUserResponse(rsp)
+}
+
+// DeleteOrganizationExternalUserWithResponse Delete an External User
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `DeleteOrganizationExternalUser` operationId).
+func (c *ClientWithResponses) DeleteOrganizationExternalUserWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, reqEditors ...RequestEditorFn) (*DeleteOrganizationExternalUserResponse, error) {
+	rsp, err := c.DeleteOrganizationExternalUser(ctx, organizationIdOrSlug, externalUserId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteOrganizationExternalUserResponse(rsp)
+}
+
+// UpdateOrganizationExternalUserWithBodyWithResponse Update an External User
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `UpdateOrganizationExternalUser` operationId).
+func (c *ClientWithResponses) UpdateOrganizationExternalUserWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrganizationExternalUserResponse, error) {
+	rsp, err := c.UpdateOrganizationExternalUserWithBody(ctx, organizationIdOrSlug, externalUserId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrganizationExternalUserResponse(rsp)
+}
+
+// UpdateOrganizationExternalUserWithResponse Update an External User
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/ (the `UpdateOrganizationExternalUser` operationId).
+func (c *ClientWithResponses) UpdateOrganizationExternalUserWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, externalUserId string, body UpdateOrganizationExternalUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationExternalUserResponse, error) {
+	rsp, err := c.UpdateOrganizationExternalUser(ctx, organizationIdOrSlug, externalUserId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrganizationExternalUserResponse(rsp)
+}
+
 // ListOrganizationIntegrationsWithResponse List Organization Integrations
 //
 // Returns a wrapper object for the known response body format(s).
@@ -17330,6 +17839,98 @@ func ParseUpdateProjectMonitorResponse(rsp *http.Response) (*UpdateProjectMonito
 		response.JSON200 = &dest
 
 	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateOrganizationExternalUserResponse parses an HTTP response from a CreateOrganizationExternalUserWithResponse call
+func ParseCreateOrganizationExternalUserResponse(rsp *http.Response) (*CreateOrganizationExternalUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateOrganizationExternalUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ExternalUser
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteOrganizationExternalUserResponse parses an HTTP response from a DeleteOrganizationExternalUserWithResponse call
+func ParseDeleteOrganizationExternalUserResponse(rsp *http.Response) (*DeleteOrganizationExternalUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteOrganizationExternalUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseUpdateOrganizationExternalUserResponse parses an HTTP response from a UpdateOrganizationExternalUserWithResponse call
+func ParseUpdateOrganizationExternalUserResponse(rsp *http.Response) (*UpdateOrganizationExternalUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateOrganizationExternalUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExternalUser
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
 		break // No content-type
 
 	case rsp.StatusCode == 403:
