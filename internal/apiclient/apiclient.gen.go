@@ -1487,6 +1487,13 @@ func (e ListProjectClientKeysParamsStatus) Valid() bool {
 	}
 }
 
+// CreateOrganization defines model for CreateOrganization.
+type CreateOrganization struct {
+	AgreeTerms bool    `json:"agreeTerms"`
+	Name       string  `json:"name"`
+	Slug       *string `json:"slug,omitempty"`
+}
+
 // ExternalActor defines model for ExternalActor.
 type ExternalActor struct {
 	ExternalId    *string `json:"externalId,omitempty"`
@@ -1520,18 +1527,46 @@ type OrgAuthToken struct {
 
 // Organization defines model for Organization.
 type Organization struct {
-	DataScrubber         *bool                      `json:"dataScrubber,omitempty"`
-	DataScrubberDefaults *bool                      `json:"dataScrubberDefaults,omitempty"`
-	Features             *[]string                  `json:"features,omitempty"`
-	Id                   string                     `json:"id"`
-	Name                 string                     `json:"name"`
-	OrgRoleList          []OrganizationRoleListItem `json:"orgRoleList"`
-	RelayPiiConfig       nullable.Nullable[string]  `json:"relayPiiConfig,omitempty"`
-	SafeFields           *[]string                  `json:"safeFields,omitempty"`
-	ScrubIPAddresses     *bool                      `json:"scrubIPAddresses,omitempty"`
-	SensitiveFields      *[]string                  `json:"sensitiveFields,omitempty"`
-	Slug                 string                     `json:"slug"`
-	TeamRoleList         []TeamRoleListItem         `json:"teamRoleList"`
+	AlertsMemberWrite          *bool                      `json:"alertsMemberWrite,omitempty"`
+	AllowJoinRequests          *bool                      `json:"allowJoinRequests,omitempty"`
+	AllowMemberProjectCreation *bool                      `json:"allowMemberProjectCreation,omitempty"`
+	AllowSharedIssues          *bool                      `json:"allowSharedIssues,omitempty"`
+	AttachmentsRole            *string                    `json:"attachmentsRole,omitempty"`
+	Avatar                     *OrganizationAvatar        `json:"avatar,omitempty"`
+	CodecovAccess              *bool                      `json:"codecovAccess,omitempty"`
+	DataScrubber               *bool                      `json:"dataScrubber,omitempty"`
+	DataScrubberDefaults       *bool                      `json:"dataScrubberDefaults,omitempty"`
+	DebugFilesRole             *string                    `json:"debugFilesRole,omitempty"`
+	DefaultRole                *string                    `json:"defaultRole,omitempty"`
+	EnhancedPrivacy            *bool                      `json:"enhancedPrivacy,omitempty"`
+	EventsMemberAdmin          *bool                      `json:"eventsMemberAdmin,omitempty"`
+	Features                   *[]string                  `json:"features,omitempty"`
+	GithubNudgeInvite          *bool                      `json:"githubNudgeInvite,omitempty"`
+	GithubOpenPRBot            *bool                      `json:"githubOpenPRBot,omitempty"`
+	GithubPRBot                *bool                      `json:"githubPRBot,omitempty"`
+	GitlabPRBot                *bool                      `json:"gitlabPRBot,omitempty"`
+	HideAiFeatures             *bool                      `json:"hideAiFeatures,omitempty"`
+	Id                         string                     `json:"id"`
+	IsEarlyAdopter             *bool                      `json:"isEarlyAdopter,omitempty"`
+	Name                       string                     `json:"name"`
+	OpenMembership             *bool                      `json:"openMembership,omitempty"`
+	OrgRoleList                []OrganizationRoleListItem `json:"orgRoleList"`
+	RelayPiiConfig             nullable.Nullable[string]  `json:"relayPiiConfig,omitempty"`
+	Require2FA                 *bool                      `json:"require2FA,omitempty"`
+	SafeFields                 *[]string                  `json:"safeFields,omitempty"`
+	ScrapeJavaScript           *bool                      `json:"scrapeJavaScript,omitempty"`
+	ScrubIPAddresses           *bool                      `json:"scrubIPAddresses,omitempty"`
+	SensitiveFields            *[]string                  `json:"sensitiveFields,omitempty"`
+	Slug                       string                     `json:"slug"`
+	StoreCrashReports          *int                       `json:"storeCrashReports,omitempty"`
+	TeamRoleList               []TeamRoleListItem         `json:"teamRoleList"`
+	TrustedRelays              *[]TrustedRelay            `json:"trustedRelays,omitempty"`
+}
+
+// OrganizationAvatar defines model for OrganizationAvatar.
+type OrganizationAvatar struct {
+	AvatarType *string                   `json:"avatarType,omitempty"`
+	AvatarUuid nullable.Nullable[string] `json:"avatarUuid,omitempty"`
 }
 
 // OrganizationCodeMapping defines model for OrganizationCodeMapping.
@@ -3094,6 +3129,56 @@ type TeamRoleListItem struct {
 	Scopes           []string `json:"scopes"`
 }
 
+// TrustedRelay defines model for TrustedRelay.
+type TrustedRelay struct {
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+	Id          *string                   `json:"id,omitempty"`
+	Name        *string                   `json:"name,omitempty"`
+	PublicKey   *string                   `json:"publicKey,omitempty"`
+}
+
+// TrustedRelayUpdate defines model for TrustedRelayUpdate.
+type TrustedRelayUpdate struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+	PublicKey   *string `json:"publicKey,omitempty"`
+}
+
+// UpdateOrganization defines model for UpdateOrganization.
+type UpdateOrganization struct {
+	AlertsMemberWrite          *bool                     `json:"alertsMemberWrite,omitempty"`
+	AllowJoinRequests          *bool                     `json:"allowJoinRequests,omitempty"`
+	AllowMemberProjectCreation *bool                     `json:"allowMemberProjectCreation,omitempty"`
+	AllowSharedIssues          *bool                     `json:"allowSharedIssues,omitempty"`
+	AttachmentsRole            *string                   `json:"attachmentsRole,omitempty"`
+	Avatar                     *string                   `json:"avatar,omitempty"`
+	AvatarType                 *string                   `json:"avatarType,omitempty"`
+	CodecovAccess              *bool                     `json:"codecovAccess,omitempty"`
+	DataScrubber               *bool                     `json:"dataScrubber,omitempty"`
+	DataScrubberDefaults       *bool                     `json:"dataScrubberDefaults,omitempty"`
+	DebugFilesRole             *string                   `json:"debugFilesRole,omitempty"`
+	DefaultRole                *string                   `json:"defaultRole,omitempty"`
+	EnhancedPrivacy            *bool                     `json:"enhancedPrivacy,omitempty"`
+	EventsMemberAdmin          *bool                     `json:"eventsMemberAdmin,omitempty"`
+	GithubNudgeInvite          *bool                     `json:"githubNudgeInvite,omitempty"`
+	GithubOpenPRBot            *bool                     `json:"githubOpenPRBot,omitempty"`
+	GithubPRBot                *bool                     `json:"githubPRBot,omitempty"`
+	GitlabPRBot                *bool                     `json:"gitlabPRBot,omitempty"`
+	HideAiFeatures             *bool                     `json:"hideAiFeatures,omitempty"`
+	IsEarlyAdopter             *bool                     `json:"isEarlyAdopter,omitempty"`
+	Name                       *string                   `json:"name,omitempty"`
+	OpenMembership             *bool                     `json:"openMembership,omitempty"`
+	RelayPiiConfig             nullable.Nullable[string] `json:"relayPiiConfig,omitempty"`
+	Require2FA                 *bool                     `json:"require2FA,omitempty"`
+	SafeFields                 *[]string                 `json:"safeFields,omitempty"`
+	ScrapeJavaScript           *bool                     `json:"scrapeJavaScript,omitempty"`
+	ScrubIPAddresses           *bool                     `json:"scrubIPAddresses,omitempty"`
+	SensitiveFields            *[]string                 `json:"sensitiveFields,omitempty"`
+	Slug                       *string                   `json:"slug,omitempty"`
+	StoreCrashReports          *int                      `json:"storeCrashReports,omitempty"`
+	TrustedRelays              *[]TrustedRelayUpdate     `json:"trustedRelays,omitempty"`
+}
+
 // UpdateOrganizationWorkflowRequest defines model for UpdateOrganizationWorkflowRequest.
 type UpdateOrganizationWorkflowRequest struct {
 	ActionFilters []OrganizationWorkflowActionFilter `json:"actionFilters"`
@@ -3126,16 +3211,6 @@ type ProjectIdOrSlug = string
 
 // TeamIdOrSlug defines model for team_id_or_slug.
 type TeamIdOrSlug = string
-
-// UpdateOrganizationJSONBody defines body for UpdateOrganization for application/json ContentType.
-type UpdateOrganizationJSONBody struct {
-	DataScrubber         *bool     `json:"dataScrubber,omitempty"`
-	DataScrubberDefaults *bool     `json:"dataScrubberDefaults,omitempty"`
-	RelayPiiConfig       *string   `json:"relayPiiConfig,omitempty"`
-	SafeFields           *[]string `json:"safeFields,omitempty"`
-	ScrubIPAddresses     *bool     `json:"scrubIPAddresses,omitempty"`
-	SensitiveFields      *[]string `json:"sensitiveFields,omitempty"`
-}
 
 // CreateOrganizationCodeMappingJSONBody defines body for CreateOrganizationCodeMapping for application/json ContentType.
 type CreateOrganizationCodeMappingJSONBody struct {
@@ -3365,8 +3440,11 @@ type CreateOrganizationTeamProjectJSONBody struct {
 	Slug         *string `json:"slug,omitempty"`
 }
 
+// CreateOrganizationJSONRequestBody defines body for CreateOrganization for application/json ContentType.
+type CreateOrganizationJSONRequestBody = CreateOrganization
+
 // UpdateOrganizationJSONRequestBody defines body for UpdateOrganization for application/json ContentType.
-type UpdateOrganizationJSONRequestBody UpdateOrganizationJSONBody
+type UpdateOrganizationJSONRequestBody = UpdateOrganization
 
 // CreateOrganizationCodeMappingJSONRequestBody defines body for CreateOrganizationCodeMapping for application/json ContentType.
 type CreateOrganizationCodeMappingJSONRequestBody CreateOrganizationCodeMappingJSONBody
@@ -7866,6 +7944,25 @@ type ClientInterface interface {
 	// Corresponds with GET /0/internal/health/ (the `HealthCheck` operationId).
 	HealthCheck(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateOrganizationWithBody Create a New Organization
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /0/organizations/ (the `CreateOrganization` operationId).
+	CreateOrganizationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateOrganization Create a New Organization
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /0/organizations/ (the `CreateOrganization` operationId).
+	CreateOrganization(ctx context.Context, body CreateOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteOrganization Delete an Organization
+	//
+	// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/ (the `DeleteOrganization` operationId).
+	DeleteOrganization(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetOrganization Retrieve an Organization
 	//
 	// Corresponds with GET /0/organizations/{organization_id_or_slug}/ (the `GetOrganization` operationId).
@@ -8397,6 +8494,55 @@ type ClientInterface interface {
 // Corresponds with GET /0/internal/health/ (the `HealthCheck` operationId).
 func (c *Client) HealthCheck(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewHealthCheckRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateOrganizationWithBody Create a New Organization
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /0/organizations/ (the `CreateOrganization` operationId).
+func (c *Client) CreateOrganizationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateOrganizationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateOrganization Create a New Organization
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /0/organizations/ (the `CreateOrganization` operationId).
+func (c *Client) CreateOrganization(ctx context.Context, body CreateOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateOrganizationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteOrganization Delete an Organization
+//
+// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/ (the `DeleteOrganization` operationId).
+func (c *Client) DeleteOrganization(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteOrganizationRequest(c.Server, organizationIdOrSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -9802,6 +9948,80 @@ func NewHealthCheckRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateOrganizationRequest calls the generic CreateOrganization builder with application/json body
+func NewCreateOrganizationRequest(server string, body CreateOrganizationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateOrganizationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateOrganizationRequestWithBody constructs an http.Request for the CreateOrganization method, with any body, and a specified content type
+func NewCreateOrganizationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteOrganizationRequest constructs an http.Request for the DeleteOrganization method
+func NewDeleteOrganizationRequest(server string, organizationIdOrSlug OrganizationIdOrSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/" + pathParam0 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -12954,6 +13174,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /0/internal/health/ (the `HealthCheck` operationId).
 	HealthCheckWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*HealthCheckResponse, error)
 
+	// CreateOrganizationWithBodyWithResponse Create a New Organization
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/organizations/ (the `CreateOrganization` operationId).
+	CreateOrganizationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateOrganizationResponse, error)
+
+	// CreateOrganizationWithResponse Create a New Organization
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/organizations/ (the `CreateOrganization` operationId).
+	CreateOrganizationWithResponse(ctx context.Context, body CreateOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOrganizationResponse, error)
+
+	// DeleteOrganizationWithResponse Delete an Organization
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/ (the `DeleteOrganization` operationId).
+	DeleteOrganizationWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, reqEditors ...RequestEditorFn) (*DeleteOrganizationResponse, error)
+
 	// GetOrganizationWithResponse Retrieve an Organization
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -13578,6 +13819,81 @@ func (r HealthCheckResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r HealthCheckResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateOrganizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Organization
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateOrganizationResponse) GetJSON201() *Organization {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateOrganizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateOrganizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateOrganizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateOrganizationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteOrganizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteOrganizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteOrganizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteOrganizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteOrganizationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15977,6 +16293,45 @@ func (c *ClientWithResponses) HealthCheckWithResponse(ctx context.Context, reqEd
 	return ParseHealthCheckResponse(rsp)
 }
 
+// CreateOrganizationWithBodyWithResponse Create a New Organization
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/organizations/ (the `CreateOrganization` operationId).
+func (c *ClientWithResponses) CreateOrganizationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateOrganizationResponse, error) {
+	rsp, err := c.CreateOrganizationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateOrganizationResponse(rsp)
+}
+
+// CreateOrganizationWithResponse Create a New Organization
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/organizations/ (the `CreateOrganization` operationId).
+func (c *ClientWithResponses) CreateOrganizationWithResponse(ctx context.Context, body CreateOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOrganizationResponse, error) {
+	rsp, err := c.CreateOrganization(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateOrganizationResponse(rsp)
+}
+
+// DeleteOrganizationWithResponse Delete an Organization
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/ (the `DeleteOrganization` operationId).
+func (c *ClientWithResponses) DeleteOrganizationWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, reqEditors ...RequestEditorFn) (*DeleteOrganizationResponse, error) {
+	rsp, err := c.DeleteOrganization(ctx, organizationIdOrSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteOrganizationResponse(rsp)
+}
+
 // GetOrganizationWithResponse Retrieve an Organization
 //
 // Returns a wrapper object for the known response body format(s).
@@ -17091,6 +17446,57 @@ func ParseHealthCheckResponse(rsp *http.Response) (*HealthCheckResponse, error) 
 	}
 
 	response := &HealthCheckResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseCreateOrganizationResponse parses an HTTP response from a CreateOrganizationWithResponse call
+func ParseCreateOrganizationResponse(rsp *http.Response) (*CreateOrganizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateOrganizationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Organization
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteOrganizationResponse parses an HTTP response from a DeleteOrganizationWithResponse call
+func ParseDeleteOrganizationResponse(rsp *http.Response) (*DeleteOrganizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteOrganizationResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
