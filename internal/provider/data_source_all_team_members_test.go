@@ -29,7 +29,8 @@ func TestAccAllTeamMembersDataSource_basic(t *testing.T) {
 					statecheck.ExpectKnownValue(rn, tfjsonpath.New("members"), knownvalue.SetPartial([]knownvalue.Check{
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
 							"email": knownvalue.StringExact(memberEmail),
-							"role":  knownvalue.StringExact("contributor"),
+							// Sentry returns null for "contributor", the minimum team role of an organization member.
+							"role": knownvalue.StringExact("admin"),
 						}),
 					})),
 					statecheck.CompareValueCollection(
@@ -63,7 +64,7 @@ resource "sentry_team_member" "test" {
 	organization = data.sentry_organization.test.slug
 	team         = sentry_team.test.slug
 	member_id    = sentry_organization_member.test.internal_id
-	role         = "contributor"
+	role         = "admin"
 }
 
 data "sentry_all_team_members" "test" {
