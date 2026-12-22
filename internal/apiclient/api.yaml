@@ -60,6 +60,47 @@ paths:
                     type: string
                 relayPiiConfig:
                   type: string
+                isEarlyAdopter:
+                  type: boolean
+                hideAiFeatures:
+                  type: boolean
+                defaultRole:
+                  type: string
+                openMembership:
+                  type: boolean
+                allowMemberInvite:
+                  type: boolean
+                allowMemberProjectCreation:
+                  type: boolean
+                allowJoinRequests:
+                  type: boolean
+                eventsMemberAdmin:
+                  type: boolean
+                alertsMemberWrite:
+                  type: boolean
+                attachmentsRole:
+                  type: string
+                debugFilesRole:
+                  type: string
+                require2FA:
+                  type: boolean
+                allowSharedIssues:
+                  type: boolean
+                enhancedPrivacy:
+                  type: boolean
+                scrapeJavaScript:
+                  type: boolean
+                storeCrashReports:
+                  type: integer
+                  format: int64
+                avatarType:
+                  type: string
+                avatar:
+                  type: string
+                trustedRelays:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/TrustedRelay"
       responses:
         "200":
           description: OK
@@ -1852,6 +1893,60 @@ components:
         relayPiiConfig:
           type: string
           nullable: true
+        isEarlyAdopter:
+          type: boolean
+        hideAiFeatures:
+          type: boolean
+        defaultRole:
+          type: string
+        openMembership:
+          type: boolean
+        allowMemberInvite:
+          type: boolean
+        allowMemberProjectCreation:
+          type: boolean
+        allowJoinRequests:
+          type: boolean
+        eventsMemberAdmin:
+          type: boolean
+        alertsMemberWrite:
+          type: boolean
+        attachmentsRole:
+          type: string
+        debugFilesRole:
+          type: string
+        require2FA:
+          type: boolean
+        allowSharedIssues:
+          type: boolean
+        enhancedPrivacy:
+          type: boolean
+        scrapeJavaScript:
+          type: boolean
+        storeCrashReports:
+          type: integer
+          format: int64
+        avatar:
+          type: object
+          properties:
+            avatarType:
+              type: string
+        trustedRelays:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustedRelay"
+    TrustedRelay:
+      type: object
+      required:
+        - name
+        - publicKey
+      properties:
+        name:
+          type: string
+        publicKey:
+          type: string
+        description:
+          type: string
     CreateExternalUser:
       type: object
       required:

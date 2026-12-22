@@ -1539,18 +1539,38 @@ type OrgAuthToken struct {
 
 // Organization defines model for Organization.
 type Organization struct {
+	AlertsMemberWrite          *bool   `json:"alertsMemberWrite,omitempty"`
+	AllowJoinRequests          *bool   `json:"allowJoinRequests,omitempty"`
+	AllowMemberInvite          *bool   `json:"allowMemberInvite,omitempty"`
+	AllowMemberProjectCreation *bool   `json:"allowMemberProjectCreation,omitempty"`
+	AllowSharedIssues          *bool   `json:"allowSharedIssues,omitempty"`
+	AttachmentsRole            *string `json:"attachmentsRole,omitempty"`
+	Avatar                     *struct {
+		AvatarType *string `json:"avatarType,omitempty"`
+	} `json:"avatar,omitempty"`
 	DataScrubber         *bool                      `json:"dataScrubber,omitempty"`
 	DataScrubberDefaults *bool                      `json:"dataScrubberDefaults,omitempty"`
+	DebugFilesRole       *string                    `json:"debugFilesRole,omitempty"`
+	DefaultRole          *string                    `json:"defaultRole,omitempty"`
+	EnhancedPrivacy      *bool                      `json:"enhancedPrivacy,omitempty"`
+	EventsMemberAdmin    *bool                      `json:"eventsMemberAdmin,omitempty"`
 	Features             *[]string                  `json:"features,omitempty"`
+	HideAiFeatures       *bool                      `json:"hideAiFeatures,omitempty"`
 	Id                   string                     `json:"id"`
+	IsEarlyAdopter       *bool                      `json:"isEarlyAdopter,omitempty"`
 	Name                 string                     `json:"name"`
+	OpenMembership       *bool                      `json:"openMembership,omitempty"`
 	OrgRoleList          []OrganizationRoleListItem `json:"orgRoleList"`
 	RelayPiiConfig       nullable.Nullable[string]  `json:"relayPiiConfig,omitempty"`
+	Require2FA           *bool                      `json:"require2FA,omitempty"`
 	SafeFields           *[]string                  `json:"safeFields,omitempty"`
+	ScrapeJavaScript     *bool                      `json:"scrapeJavaScript,omitempty"`
 	ScrubIPAddresses     *bool                      `json:"scrubIPAddresses,omitempty"`
 	SensitiveFields      *[]string                  `json:"sensitiveFields,omitempty"`
 	Slug                 string                     `json:"slug"`
+	StoreCrashReports    *int64                     `json:"storeCrashReports,omitempty"`
 	TeamRoleList         []TeamRoleListItem         `json:"teamRoleList"`
+	TrustedRelays        *[]TrustedRelay            `json:"trustedRelays,omitempty"`
 }
 
 // OrganizationCodeMapping defines model for OrganizationCodeMapping.
@@ -3122,6 +3142,13 @@ type TeamRoleListItem struct {
 	Scopes           []string `json:"scopes"`
 }
 
+// TrustedRelay defines model for TrustedRelay.
+type TrustedRelay struct {
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+	PublicKey   string  `json:"publicKey"`
+}
+
 // UpdateExternalUser defines model for UpdateExternalUser.
 type UpdateExternalUser struct {
 	ExternalId    *string `json:"external_id,omitempty"`
@@ -3167,12 +3194,31 @@ type TeamIdOrSlug = string
 
 // UpdateOrganizationJSONBody defines body for UpdateOrganization for application/json ContentType.
 type UpdateOrganizationJSONBody struct {
-	DataScrubber         *bool     `json:"dataScrubber,omitempty"`
-	DataScrubberDefaults *bool     `json:"dataScrubberDefaults,omitempty"`
-	RelayPiiConfig       *string   `json:"relayPiiConfig,omitempty"`
-	SafeFields           *[]string `json:"safeFields,omitempty"`
-	ScrubIPAddresses     *bool     `json:"scrubIPAddresses,omitempty"`
-	SensitiveFields      *[]string `json:"sensitiveFields,omitempty"`
+	AlertsMemberWrite          *bool           `json:"alertsMemberWrite,omitempty"`
+	AllowJoinRequests          *bool           `json:"allowJoinRequests,omitempty"`
+	AllowMemberInvite          *bool           `json:"allowMemberInvite,omitempty"`
+	AllowMemberProjectCreation *bool           `json:"allowMemberProjectCreation,omitempty"`
+	AllowSharedIssues          *bool           `json:"allowSharedIssues,omitempty"`
+	AttachmentsRole            *string         `json:"attachmentsRole,omitempty"`
+	Avatar                     *string         `json:"avatar,omitempty"`
+	AvatarType                 *string         `json:"avatarType,omitempty"`
+	DataScrubber               *bool           `json:"dataScrubber,omitempty"`
+	DataScrubberDefaults       *bool           `json:"dataScrubberDefaults,omitempty"`
+	DebugFilesRole             *string         `json:"debugFilesRole,omitempty"`
+	DefaultRole                *string         `json:"defaultRole,omitempty"`
+	EnhancedPrivacy            *bool           `json:"enhancedPrivacy,omitempty"`
+	EventsMemberAdmin          *bool           `json:"eventsMemberAdmin,omitempty"`
+	HideAiFeatures             *bool           `json:"hideAiFeatures,omitempty"`
+	IsEarlyAdopter             *bool           `json:"isEarlyAdopter,omitempty"`
+	OpenMembership             *bool           `json:"openMembership,omitempty"`
+	RelayPiiConfig             *string         `json:"relayPiiConfig,omitempty"`
+	Require2FA                 *bool           `json:"require2FA,omitempty"`
+	SafeFields                 *[]string       `json:"safeFields,omitempty"`
+	ScrapeJavaScript           *bool           `json:"scrapeJavaScript,omitempty"`
+	ScrubIPAddresses           *bool           `json:"scrubIPAddresses,omitempty"`
+	SensitiveFields            *[]string       `json:"sensitiveFields,omitempty"`
+	StoreCrashReports          *int64          `json:"storeCrashReports,omitempty"`
+	TrustedRelays              *[]TrustedRelay `json:"trustedRelays,omitempty"`
 }
 
 // CreateOrganizationCodeMappingJSONBody defines body for CreateOrganizationCodeMapping for application/json ContentType.
