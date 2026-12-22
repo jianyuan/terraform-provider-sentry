@@ -93,6 +93,77 @@ paths:
           description: Forbidden
         "404":
           description: Not Found
+  /0/organizations/{organization_id_or_slug}/external-users/:
+    parameters:
+      - $ref: "#/components/parameters/organization_id_or_slug"
+    post:
+      summary: Create an External User
+      operationId: createOrganizationExternalUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExternalUser"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExternalUser"
+        "400":
+          description: Bad Request
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+  /0/organizations/{organization_id_or_slug}/external-users/{external_user_id}/:
+    parameters:
+      - $ref: "#/components/parameters/organization_id_or_slug"
+      - name: external_user_id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      summary: Update an External User
+      operationId: updateOrganizationExternalUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateExternalUser"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExternalUser"
+        "400":
+          description: Bad Request
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+    delete:
+      summary: Delete an External User
+      operationId: deleteOrganizationExternalUser
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
   /0/organizations/{organization_id_or_slug}/teams/:
     parameters:
       - $ref: "#/components/parameters/organization_id_or_slug"
@@ -985,6 +1056,30 @@ paths:
           description: No Content
         "400":
           description: Bad Request
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+  /0/teams/{organization_id_or_slug}/{team_id_or_slug}/members/:
+    parameters:
+      - $ref: "#/components/parameters/organization_id_or_slug"
+      - $ref: "#/components/parameters/team_id_or_slug"
+    get:
+      summary: List a Team's Members
+      operationId: listOrganizationTeamMembers
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamMember"
+        "401":
+          description: Unauthorized
         "403":
           description: Forbidden
         "404":
@@ -1933,6 +2028,67 @@ components:
         publicKey:
           type: string
         description:
+          type: string
+    CreateExternalUser:
+      type: object
+      required:
+        - user_id
+        - external_name
+        - provider
+        - integration_id
+        - id
+      properties:
+        user_id:
+          type: integer
+        external_name:
+          type: string
+        provider:
+          type: string
+        integration_id:
+          type: integer
+        id:
+          type: integer
+        external_id:
+          type: string
+    UpdateExternalUser:
+      type: object
+      required:
+        - user_id
+        - external_name
+        - provider
+        - integration_id
+        - id
+      properties:
+        user_id:
+          type: integer
+        external_name:
+          type: string
+        provider:
+          type: string
+        integration_id:
+          type: integer
+        id:
+          type: integer
+        external_id:
+          type: string
+    ExternalUser:
+      type: object
+      required:
+        - id
+        - userId
+        - externalName
+        - provider
+        - integrationId
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        externalName:
+          type: string
+        provider:
+          type: string
+        integrationId:
           type: string
     OrganizationMember:
       type: object
@@ -3712,6 +3868,26 @@ components:
           properties:
             slug:
               type: string
+    TeamMember:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - teamRole
+        - teamSlug
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        teamRole:
+          type: string
+          nullable: true
+        teamSlug:
+          type: string
     Team:
       type: object
       required:
