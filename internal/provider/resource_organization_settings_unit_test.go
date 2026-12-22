@@ -331,3 +331,33 @@ func TestOrganizationSettingsResource_defaultRoleIgnored(t *testing.T) {
 		},
 	})
 }
+
+func TestOrganizationSettingsResource_unconfiguredTrustedRelays(t *testing.T) {
+	t.Parallel()
+
+	rn := "sentry_organization_settings.test"
+	organization := newFakeOrganization()
+	organization.settings["trustedRelays"] = []any{map[string]any{"name": "relay-1", "publicKey": "key-1"}}
+	server := organization.server(t)
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// The test framework fails this step if the plan after apply is not empty.
+				Config: testOrganizationSettingsUnitConfig(server.URL, "my-org", `open_membership = false`),
+			},
+			{
+				Config: testOrganizationSettingsUnitConfig(server.URL, "my-org", `open_membership = true`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectKnownValue(rn, tfjsonpath.New("trusted_relays"), knownvalue.SetSizeExact(1)),
+						plancheck.ExpectKnownValue(rn, tfjsonpath.New("allow_member_invite"), knownvalue.Bool(true)),
+						plancheck.ExpectKnownValue(rn, tfjsonpath.New("default_role"), knownvalue.StringExact("member")),
+						plancheck.ExpectKnownValue(rn, tfjsonpath.New("store_crash_reports"), knownvalue.Int64Exact(0)),
+					},
+				},
+			},
+		},
+	})
+}

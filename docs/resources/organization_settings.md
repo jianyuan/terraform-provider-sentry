@@ -39,7 +39,7 @@ resource "sentry_organization_settings" "default" {
 - `allow_member_project_creation` (Boolean) Allow members to create projects.
 - `allow_shared_issues` (Boolean) Allow sharing of limited details on issues to anonymous users.
 - `attachments_role` (String) The role required to download event attachments, such as native crash reports or log files. Valid values are: `member`, `admin`, `manager`, and `owner`.
-- `avatar` (String) The image to upload as the organization avatar, in base64. Required if `avatar_type` is `upload` and the organization has no uploaded avatar yet. Sentry does not return the image, so changes made outside of Terraform are not detected.
+- `avatar` (String) The image to upload as the organization avatar, in base64. Must be set together with `avatar_type`. Required if `avatar_type` is `upload` and the organization has no uploaded avatar yet. Sentry does not return the image, so changes made outside of Terraform are not detected.
 - `avatar_type` (String) The type of display picture for the organization. Valid values are: `letter_avatar`, and `upload`.
 - `debug_files_role` (String) The role required to download debug information files, ProGuard mappings and source maps. Valid values are: `member`, `admin`, `manager`, and `owner`.
 - `default_role` (String) The default role new members will receive. Changing it requires a token with the `org:admin` scope. Valid values are: `member`, `admin`, `manager`, and `owner`.

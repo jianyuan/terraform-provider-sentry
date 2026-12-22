@@ -5,12 +5,17 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/jianyuan/terraform-plugin-framework-utils/fwdiag"
@@ -147,6 +152,7 @@ func (r *OrganizationSettingsResource) Schema(ctx context.Context, req resource.
 			MarkdownDescription: description,
 			Optional:            true,
 			Computed:            true,
+			PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 		}
 	}
 	roleSetting := func(description string) schema.StringAttribute {
@@ -154,6 +160,7 @@ func (r *OrganizationSettingsResource) Schema(ctx context.Context, req resource.
 			MarkdownDescription: description,
 			Optional:            true,
 			Computed:            true,
+			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		}, []string{"member", "admin", "manager", "owner"})
 	}
 
@@ -188,21 +195,28 @@ func (r *OrganizationSettingsResource) Schema(ctx context.Context, req resource.
 				MarkdownDescription: "How many native crash reports to store per issue. `0` disables storing and `-1` stores an unlimited number.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			}, []int64{0, 1, 5, 10, 20, 50, 100, -1}),
 			"avatar_type": tfutils.WithEnumStringAttribute(schema.StringAttribute{
 				MarkdownDescription: "The type of display picture for the organization.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			}, []string{"letter_avatar", "upload"}),
 			"avatar": schema.StringAttribute{
-				MarkdownDescription: "The image to upload as the organization avatar, in base64. Required if `avatar_type` is `upload` and the organization has no uploaded avatar yet. Sentry does not return the image, so changes made outside of Terraform are not detected.",
+				MarkdownDescription: "The image to upload as the organization avatar, in base64. Must be set together with `avatar_type`. Required if `avatar_type` is `upload` and the organization has no uploaded avatar yet. Sentry does not return the image, so changes made outside of Terraform are not detected.",
 				Optional:            true,
+				Validators: []validator.String{
+					// Without avatar_type, Sentry switches it to upload, which would contradict the planned value.
+					stringvalidator.AlsoRequires(path.MatchRoot("avatar_type")),
+				},
 			},
 			"trusted_relays": schema.SetNestedAttribute{
 				MarkdownDescription: "The local Relays registered for the organization. The set replaces all registered Relays. This feature is only available on the Business and Enterprise plans.",
 				CustomType:          supertypes.NewSetNestedObjectTypeOf[OrganizationSettingsTrustedRelayModel](ctx),
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"name": schema.StringAttribute{
