@@ -19,7 +19,7 @@ import (
 )
 
 func TestAccOrganizationUserMappingResource_validation(t *testing.T) {
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.PreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -72,7 +72,7 @@ func TestAccOrganizationUserMappingResource_basic(t *testing.T) {
 	externalNameUpdated := externalName + "-updated"
 	rn := "sentry_organization_user_mapping.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.PreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckOrganizationUserMappingDestroy,
