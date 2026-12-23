@@ -112,12 +112,11 @@ func TestLossyJsonStringSemanticEquals(t *testing.T) {
 				),
 			},
 		},
-		// JSON Semantic equality uses (decoder).UseNumber to avoid Go parsing JSON numbers into float64. This ensures that Go
-		// won't normalize the JSON number representation or impose limits on numeric range.
-		"not equal - different JSON number representations": {
+		// Numbers are compared by value, falling back to the literal when they don't fit in a float64.
+		"semantically equal (lossy) - different JSON number representations": {
 			currentJson:   NewLossyJsonValue(`{"large": 12423434}`),
 			givenJson:     NewLossyJsonValue(`{"large": 1.2423434e+07}`),
-			expectedMatch: false,
+			expectedMatch: true,
 		},
 		"semantically equal - larger than max float64 values": {
 			currentJson:   NewLossyJsonValue(`{"large": 1.79769313486231570814527423731704356798070e+309}`),
