@@ -1,5 +1,6 @@
 # This GitHub action can publish assets for release when a tag is created.
 # Currently its setup to run on any tag that matches the pattern "v*" (ie. v0.1.0).
+# It can also be run manually with a version, which creates the tag and the release first.
 #
 # This uses an action (hashicorp/ghaction-import-gpg) that assumes you set your
 # private key in the `GPG_PRIVATE_KEY` secret and passphrase in the `PASSPHRASE`
@@ -11,6 +12,12 @@
 #
 name: Release
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. v0.21.0"
+        required: true
+        type: string
   push:
     tags:
       - "v*"
@@ -20,6 +27,12 @@ jobs:
   goreleaser:
     runs-on: ubuntu-latest
     steps:
+      - name: Validate version
+        if: github.event_name == 'workflow_dispatch'
+        run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like v1.2.3"; exit 1; }'
+        env:
+          VERSION: ${{ inputs.version }}
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -37,6 +50,18 @@ jobs:
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.PASSPHRASE }}
+
+      # Tags pushed with GITHUB_TOKEN don't trigger workflows, so this doesn't start a second run.
+      - name: Create release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          # The release already exists when a failed run is retried.
+          gh release view "$VERSION" >/dev/null 2>&1 ||
+            gh release create "$VERSION" --target "$GITHUB_SHA" --generate-notes
+          git fetch --tags
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7.3.0
