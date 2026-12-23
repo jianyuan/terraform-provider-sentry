@@ -107,7 +107,8 @@ func deepLossyEqual(v1, v2 interface{}, ignoreKeys []string) bool {
 			v1Float, err1 := v1.Float64()
 			v2Float, err2 := v2.Float64()
 			if err1 != nil || err2 != nil {
-				return false
+				// Out of float64 range, so compare the literals.
+				return v1 == v2
 			}
 			return v1Float == v2Float
 		case string:
