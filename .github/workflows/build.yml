@@ -22,6 +22,9 @@ jobs:
         with:
           go-version-file: "go.mod"
           cache-dependency-path: "go.sum"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
       - run: go mod download
       - run: go build -v .
       # Acceptance tests skip themselves without TF_ACC.
