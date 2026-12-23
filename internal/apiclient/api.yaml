@@ -2121,7 +2121,7 @@ components:
         - external_name
         - provider
         - integration_id
-        - id
+        - external_id
       properties:
         user_id:
           type: integer
@@ -2130,8 +2130,6 @@ components:
         provider:
           type: string
         integration_id:
-          type: integer
-        id:
           type: integer
         external_id:
           type: string
@@ -2142,7 +2140,7 @@ components:
         - external_name
         - provider
         - integration_id
-        - id
+        - external_id
       properties:
         user_id:
           type: integer
@@ -2151,8 +2149,6 @@ components:
         provider:
           type: string
         integration_id:
-          type: integer
-        id:
           type: integer
         external_id:
           type: string
@@ -2174,6 +2170,8 @@ components:
         provider:
           type: string
         integrationId:
+          type: string
+        externalId:
           type: string
     OrganizationMember:
       type: object
@@ -2205,6 +2203,10 @@ components:
           properties:
             id:
               type: string
+        externalUsers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExternalUser"
     OrganizationRoleListItem:
       type: object
       required:

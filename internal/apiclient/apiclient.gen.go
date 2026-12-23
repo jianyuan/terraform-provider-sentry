@@ -1489,12 +1489,11 @@ func (e ListProjectClientKeysParamsStatus) Valid() bool {
 
 // CreateExternalUser defines model for CreateExternalUser.
 type CreateExternalUser struct {
-	ExternalId    *string `json:"external_id,omitempty"`
-	ExternalName  string  `json:"external_name"`
-	Id            int     `json:"id"`
-	IntegrationId int     `json:"integration_id"`
-	Provider      string  `json:"provider"`
-	UserId        int     `json:"user_id"`
+	ExternalId    string `json:"external_id"`
+	ExternalName  string `json:"external_name"`
+	IntegrationId int    `json:"integration_id"`
+	Provider      string `json:"provider"`
+	UserId        int    `json:"user_id"`
 }
 
 // DashboardWidgetLayoutRequest defines model for DashboardWidgetLayoutRequest.
@@ -1551,11 +1550,12 @@ type ExternalActorRequest struct {
 
 // ExternalUser defines model for ExternalUser.
 type ExternalUser struct {
-	ExternalName  string `json:"externalName"`
-	Id            string `json:"id"`
-	IntegrationId string `json:"integrationId"`
-	Provider      string `json:"provider"`
-	UserId        string `json:"userId"`
+	ExternalId    *string `json:"externalId,omitempty"`
+	ExternalName  string  `json:"externalName"`
+	Id            string  `json:"id"`
+	IntegrationId string  `json:"integrationId"`
+	Provider      string  `json:"provider"`
+	UserId        string  `json:"userId"`
 }
 
 // OrgAuthToken defines model for OrgAuthToken.
@@ -1679,13 +1679,14 @@ type OrganizationIntegrationPagerDutyServiceTableItem struct {
 
 // OrganizationMember defines model for OrganizationMember.
 type OrganizationMember struct {
-	Email   string `json:"email"`
-	Expired bool   `json:"expired"`
-	Id      string `json:"id"`
-	Name    string `json:"name"`
-	OrgRole string `json:"orgRole"`
-	Pending bool   `json:"pending"`
-	User    struct {
+	Email         string          `json:"email"`
+	Expired       bool            `json:"expired"`
+	ExternalUsers *[]ExternalUser `json:"externalUsers,omitempty"`
+	Id            string          `json:"id"`
+	Name          string          `json:"name"`
+	OrgRole       string          `json:"orgRole"`
+	Pending       bool            `json:"pending"`
+	User          struct {
 		Id string `json:"id"`
 	} `json:"user"`
 }
@@ -3203,12 +3204,11 @@ type TrustedRelay struct {
 
 // UpdateExternalUser defines model for UpdateExternalUser.
 type UpdateExternalUser struct {
-	ExternalId    *string `json:"external_id,omitempty"`
-	ExternalName  string  `json:"external_name"`
-	Id            int     `json:"id"`
-	IntegrationId int     `json:"integration_id"`
-	Provider      string  `json:"provider"`
-	UserId        int     `json:"user_id"`
+	ExternalId    string `json:"external_id"`
+	ExternalName  string `json:"external_name"`
+	IntegrationId int    `json:"integration_id"`
+	Provider      string `json:"provider"`
+	UserId        int    `json:"user_id"`
 }
 
 // UpdateOrganizationWorkflowRequest defines model for UpdateOrganizationWorkflowRequest.
