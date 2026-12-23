@@ -22,7 +22,12 @@ func NewRateLimiterRoundTripper(delegate http.RoundTripper) http.RoundTripper {
 	retryClient.Backoff = func(min, max time.Duration, attemptNum int, resp *http.Response) time.Duration {
 		if resp != nil {
 			if rateLimitErr, ok := sentry.CheckResponse(resp).(*sentry.RateLimitError); ok {
-				return time.Until(rateLimitErr.Rate.Reset)
+				// The reset time belongs to the rate window. For a concurrent limit
+				// it may be missing, past or about to pass, which would use up all
+				// retries at once, so back off as usual instead.
+				if wait := time.Until(rateLimitErr.Rate.Reset); wait > min {
+					return wait
+				}
 			}
 		}
 		return retryablehttp.DefaultBackoff(min, max, attemptNum, resp)
