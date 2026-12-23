@@ -44,6 +44,14 @@ func (f *fakeSentryAppAPI) delete(slug string) {
 	delete(f.apps, slug)
 }
 
+// hideOwner drops the fields Sentry only returns to members of the owner organization.
+func (f *fakeSentryAppAPI) hideOwner(slug string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.apps[slug], "owner")
+	delete(f.apps[slug], "clientId")
+}
+
 func (f *fakeSentryAppAPI) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -411,6 +419,7 @@ func TestInternalIntegrationResource_importPublicIntegration(t *testing.T) {
 		"status": "published", "webhookUrl": nil, "isAlertable": false,
 		"scopes": []any{}, "events": []any{}, "webhookEvents": []any{},
 		"clientId": "client", "clientSecret": sentryMaskedValue,
+		"owner": map[string]any{"slug": "my-org"},
 	})
 
 	resource.UnitTest(t, resource.TestCase{
@@ -451,6 +460,51 @@ func TestInternalIntegrationResource_importWrongOrganization(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestInternalIntegrationResource_ownerHidden(t *testing.T) {
+	t.Parallel()
+
+	f, server := newFakeSentryAppAPI(t)
+	config := testInternalIntegrationUnitConfig(server.URL, `name = "Alert Intake"`)
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+			},
+			{
+				// An integration already in state still refreshes.
+				PreConfig: func() { f.hideOwner("alert-intake-a1b2c3") },
+				Config:    config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectEmptyPlan(),
+					},
+				},
+			},
+			{
+				Config:        config,
+				ResourceName:  "sentry_internal_integration.test",
+				ImportState:   true,
+				ImportStateId: "my-org/alert-intake-a1b2c3",
+				ExpectError:   regexp.MustCompile(`Unable\s+to\s+verify\s+organization`),
+			},
+		},
+	})
+}
+
+func TestInternalIntegrationResource_statusErrorHidesSecret(t *testing.T) {
+	t.Parallel()
+
+	body := []byte(`{"clientSecret":"s3cret"}`)
+	if detail := newInternalIntegrationStatusError("read", http.StatusOK, body).Detail(); strings.Contains(detail, "s3cret") {
+		t.Fatalf("expected the body of a success response to be left out, got %q", detail)
+	}
+	if detail := newInternalIntegrationStatusError("read", http.StatusBadRequest, []byte("bad name")).Detail(); !strings.Contains(detail, "bad name") {
+		t.Fatalf("expected the body of an error response, got %q", detail)
+	}
 }
 
 func TestInternalIntegrationResource_forbidden(t *testing.T) {

@@ -49,6 +49,10 @@ func newInternalIntegrationStatusError(action string, status int, body []byte) d
 			),
 		)
 	}
+	if status >= 200 && status < 300 {
+		// The body of an unexpected success response can hold the client secret, so leave it out.
+		return diag.NewErrorDiagnostic("Client error", fmt.Sprintf("Unable to %s, got status %d with an unexpected response", action, status))
+	}
 	return diagutils.NewClientStatusError(action, status, body)
 }
 
@@ -335,7 +339,19 @@ func (r *InternalIntegrationResource) Read(ctx context.Context, req resource.Rea
 	}
 
 	// The endpoint isn't scoped to an organization, and a wrong one in state would replace the integration.
-	if owner := httpResp.JSON200.Owner; owner != nil && owner.Slug != data.Organization.ValueString() {
+	// Sentry only returns the owner to its members. Without it an import, which has no UUID yet, can't be checked.
+	owner := httpResp.JSON200.Owner
+	if owner == nil && data.Uuid.IsNull() {
+		resp.Diagnostics.AddError(
+			"Unable to verify organization",
+			fmt.Sprintf(
+				"Sentry did not return the organization that owns the integration %q. Import it with the token of a user who is a member of organization %q.",
+				data.Id.ValueString(), data.Organization.ValueString(),
+			),
+		)
+		return
+	}
+	if owner != nil && owner.Slug != data.Organization.ValueString() {
 		resp.Diagnostics.AddError(
 			"Wrong organization",
 			fmt.Sprintf("The internal integration %q belongs to organization %q, not %q.", data.Id.ValueString(), owner.Slug, data.Organization.ValueString()),
