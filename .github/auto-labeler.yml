@@ -36,7 +36,7 @@ chore:
       - sentry/resource_!(*_test.go)
       - docs/resources/**
       - examples/resources/**
-  - title: &feat-res '^feat\((resource|sentry_)[^)]*\)!?:'
+  - title: &feat-res '^feat\(resource[^)]*\)!?:'
 
 'feature: data source':
   - title: *feat
@@ -78,7 +78,7 @@ chore:
 'fix: resource':
   - title: *fix
     any-file: *resource
-  - title: &fix-res '^fix\((resource|sentry_)[^)]*\)!?:'
+  - title: &fix-res '^fix\(resource[^)]*\)!?:'
 
 'fix: data source':
   - title: *fix
