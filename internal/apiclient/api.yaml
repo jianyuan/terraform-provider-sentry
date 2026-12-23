@@ -187,6 +187,43 @@ paths:
           description: Forbidden
         "404":
           description: Not Found
+  /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/:
+    parameters:
+      - $ref: "#/components/parameters/organization_id_or_slug"
+      - name: dashboard_id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      summary: Edit an Organization's Custom Dashboard
+      operationId: updateOrganizationDashboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+              properties:
+                title:
+                  type: string
+                widgets:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/DashboardWidgetRequest"
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
   /0/organizations/{organization_id_or_slug}/teams/:
     parameters:
       - $ref: "#/components/parameters/organization_id_or_slug"
@@ -3988,6 +4025,80 @@ components:
           properties:
             slug:
               type: string
+    DashboardWidgetRequest:
+      type: object
+      required:
+        - title
+        - displayType
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        displayType:
+          type: string
+        interval:
+          type: string
+        widgetType:
+          type: string
+        limit:
+          type: integer
+        queries:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardWidgetQueryRequest"
+        layout:
+          $ref: "#/components/schemas/DashboardWidgetLayoutRequest"
+    DashboardWidgetQueryRequest:
+      type: object
+      required:
+        - name
+        - conditions
+        - orderby
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        conditions:
+          type: string
+        orderby:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+        aggregates:
+          type: array
+          items:
+            type: string
+        columns:
+          type: array
+          items:
+            type: string
+        fieldAliases:
+          type: array
+          items:
+            type: string
+    DashboardWidgetLayoutRequest:
+      type: object
+      required:
+        - x
+        - "y"
+        - w
+        - h
+        - minH
+      properties:
+        x:
+          type: integer
+        "y":
+          type: integer
+        w:
+          type: integer
+        h:
+          type: integer
+        minH:
+          type: integer
     Team:
       type: object
       required:

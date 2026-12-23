@@ -3,13 +3,16 @@ package sentry
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/jianyuan/go-sentry/v2/sentry"
+	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
 	"github.com/jianyuan/terraform-provider-sentry/internal/providerdata"
 	"github.com/jianyuan/terraform-provider-sentry/internal/resourceid"
 	"github.com/jianyuan/terraform-provider-sentry/internal/sentrydata"
@@ -242,6 +245,70 @@ func resourceSentryDashboardObject(d *schema.ResourceData) *sentry.Dashboard {
 	return dashboard
 }
 
+// dashboardUpdateBody builds the body of a dashboard update request.
+//
+// Sentry keeps the stored value of a query list that is left out of the request,
+// so a list that is configured as empty is sent as [] to clear it. Lists that are
+// not configured are left out.
+func dashboardUpdateBody(dashboard *sentry.Dashboard, config cty.Value) apiclient.UpdateOrganizationDashboardJSONRequestBody {
+	body := apiclient.UpdateOrganizationDashboardJSONRequestBody{
+		Title: sentry.StringValue(dashboard.Title),
+	}
+	if len(dashboard.Widgets) == 0 {
+		return body
+	}
+
+	widgets := make([]apiclient.DashboardWidgetRequest, 0, len(dashboard.Widgets))
+	for i, widget := range dashboard.Widgets {
+		widgetConfig := config.GetAttr("widget").Index(cty.NumberIntVal(int64(i)))
+
+		queries := make([]apiclient.DashboardWidgetQueryRequest, 0, len(widget.Queries))
+		for j, query := range widget.Queries {
+			queryConfig := widgetConfig.GetAttr("query").Index(cty.NumberIntVal(int64(j)))
+			list := func(attr string, values []string) *[]string {
+				if len(values) == 0 && queryConfig.GetAttr(attr).IsNull() {
+					return nil
+				}
+				return &values
+			}
+
+			queries = append(queries, apiclient.DashboardWidgetQueryRequest{
+				Id:           query.ID,
+				Fields:       list("fields", query.Fields),
+				Aggregates:   list("aggregates", query.Aggregates),
+				Columns:      list("columns", query.Columns),
+				FieldAliases: list("field_aliases", query.FieldAliases),
+				Name:         sentry.StringValue(query.Name),
+				Conditions:   sentry.StringValue(query.Conditions),
+				Orderby:      sentry.StringValue(query.OrderBy),
+			})
+		}
+
+		widgetReq := apiclient.DashboardWidgetRequest{
+			Id:          widget.ID,
+			Title:       sentry.StringValue(widget.Title),
+			DisplayType: sentry.StringValue(widget.DisplayType),
+			Interval:    widget.Interval,
+			WidgetType:  widget.WidgetType,
+			Limit:       widget.Limit,
+			Queries:     &queries,
+		}
+		if layout := widget.Layout; layout != nil {
+			widgetReq.Layout = &apiclient.DashboardWidgetLayoutRequest{
+				X:    sentry.IntValue(layout.X),
+				Y:    sentry.IntValue(layout.Y),
+				W:    sentry.IntValue(layout.W),
+				H:    sentry.IntValue(layout.H),
+				MinH: sentry.IntValue(layout.MinH),
+			}
+		}
+		widgets = append(widgets, widgetReq)
+	}
+	body.Widgets = &widgets
+
+	return body
+}
+
 func resourceSentryDashboardCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*providerdata.ProviderData).Client
 
@@ -307,21 +374,24 @@ func resourceSentryDashboardRead(ctx context.Context, d *schema.ResourceData, me
 }
 
 func resourceSentryDashboardUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	client := meta.(*providerdata.ProviderData).Client
+	apiClient := meta.(*providerdata.ProviderData).ApiClient
 
 	org, dashboardID, err := splitSentryDashboardID(d.Id())
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	dashboardReq := resourceSentryDashboardObject(d)
+	body := dashboardUpdateBody(resourceSentryDashboardObject(d), d.GetRawConfig())
 
 	tflog.Debug(ctx, "Updating dashboard", map[string]interface{}{
 		"org":         org,
 		"dashboardID": dashboardID,
 	})
-	_, _, err = client.Dashboards.Update(ctx, org, dashboardID, dashboardReq)
+	httpResp, err := apiClient.UpdateOrganizationDashboardWithResponse(ctx, org, dashboardID, body)
 	if err != nil {
 		return diag.FromErr(err)
+	}
+	if httpResp.StatusCode() != http.StatusOK {
+		return diag.FromErr(fmt.Errorf("failed to update dashboard, got status %d: %s", httpResp.StatusCode(), string(httpResp.Body)))
 	}
 	return resourceSentryDashboardRead(ctx, d, meta)
 }
