@@ -21,8 +21,8 @@ jobs:
   labeler:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: crazy-max/ghaction-github-labeler@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: crazy-max/ghaction-github-labeler@092cfbf23c7572d3b5d55be3d667ede3df412e52 # v7.0.0
         with:
           # PRs only preview the changes; the push to main applies them
           dry-run: ${{ github.event_name == 'pull_request' }}

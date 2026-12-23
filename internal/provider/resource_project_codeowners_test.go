@@ -77,18 +77,18 @@ func testAccProjectCodeOwnersCodeMapping(t *testing.T) apiclient.OrganizationCod
 func TestAccProjectCodeOwnersResource_basic(t *testing.T) {
 	rn := "sentry_project_codeowners.test"
 
+	// Checked here because the code mapping is created before resource.ParallelTest runs.
+	acctest.PreCheck(t)
+	if acctest.TestGitHubInstallationId == "" {
+		t.Skip("Skipping test due to missing SENTRY_TEST_GITHUB_INSTALLATION_ID environment variable")
+	}
+	if acctest.TestGitHubRepositoryIdentifier == "" {
+		t.Skip("Skipping test due to missing SENTRY_TEST_GITHUB_REPOSITORY_IDENTIFIER environment variable")
+	}
+
 	codeMappingId := testAccProjectCodeOwnersCodeMapping(t).Id
 
 	resource.ParallelTest(t, resource.TestCase{
-		PreCheck: func() {
-			acctest.PreCheck(t)
-			if acctest.TestGitHubInstallationId == "" {
-				t.Skip("Skipping test due to missing SENTRY_TEST_GITHUB_INSTALLATION_ID environment variable")
-			}
-			if acctest.TestGitHubRepositoryIdentifier == "" {
-				t.Skip("Skipping test due to missing SENTRY_TEST_GITHUB_REPOSITORY_IDENTIFIER environment variable")
-			}
-		},
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
