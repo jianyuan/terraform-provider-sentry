@@ -1497,6 +1497,39 @@ type CreateExternalUser struct {
 	UserId        int     `json:"user_id"`
 }
 
+// DashboardWidgetLayoutRequest defines model for DashboardWidgetLayoutRequest.
+type DashboardWidgetLayoutRequest struct {
+	H    int `json:"h"`
+	MinH int `json:"minH"`
+	W    int `json:"w"`
+	X    int `json:"x"`
+	Y    int `json:"y"`
+}
+
+// DashboardWidgetQueryRequest defines model for DashboardWidgetQueryRequest.
+type DashboardWidgetQueryRequest struct {
+	Aggregates   *[]string `json:"aggregates,omitempty"`
+	Columns      *[]string `json:"columns,omitempty"`
+	Conditions   string    `json:"conditions"`
+	FieldAliases *[]string `json:"fieldAliases,omitempty"`
+	Fields       *[]string `json:"fields,omitempty"`
+	Id           *string   `json:"id,omitempty"`
+	Name         string    `json:"name"`
+	Orderby      string    `json:"orderby"`
+}
+
+// DashboardWidgetRequest defines model for DashboardWidgetRequest.
+type DashboardWidgetRequest struct {
+	DisplayType string                         `json:"displayType"`
+	Id          *string                        `json:"id,omitempty"`
+	Interval    *string                        `json:"interval,omitempty"`
+	Layout      *DashboardWidgetLayoutRequest  `json:"layout,omitempty"`
+	Limit       *int                           `json:"limit,omitempty"`
+	Queries     *[]DashboardWidgetQueryRequest `json:"queries,omitempty"`
+	Title       string                         `json:"title"`
+	WidgetType  *string                        `json:"widgetType,omitempty"`
+}
+
 // ExternalActor defines model for ExternalActor.
 type ExternalActor struct {
 	ExternalId    *string `json:"externalId,omitempty"`
@@ -3250,6 +3283,12 @@ type CreateOrganizationCodeMappingJSONBody struct {
 	StackRoot     string `json:"stackRoot"`
 }
 
+// UpdateOrganizationDashboardJSONBody defines body for UpdateOrganizationDashboard for application/json ContentType.
+type UpdateOrganizationDashboardJSONBody struct {
+	Title   string                    `json:"title"`
+	Widgets *[]DashboardWidgetRequest `json:"widgets,omitempty"`
+}
+
 // ListOrganizationMonitorsParams defines parameters for ListOrganizationMonitors.
 type ListOrganizationMonitorsParams struct {
 	Cursor  *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -3501,6 +3540,9 @@ type UpdateOrganizationJSONRequestBody UpdateOrganizationJSONBody
 
 // CreateOrganizationCodeMappingJSONRequestBody defines body for CreateOrganizationCodeMapping for application/json ContentType.
 type CreateOrganizationCodeMappingJSONRequestBody CreateOrganizationCodeMappingJSONBody
+
+// UpdateOrganizationDashboardJSONRequestBody defines body for UpdateOrganizationDashboard for application/json ContentType.
+type UpdateOrganizationDashboardJSONRequestBody UpdateOrganizationDashboardJSONBody
 
 // UpdateProjectMonitorJSONRequestBody defines body for UpdateProjectMonitor for application/json ContentType.
 type UpdateProjectMonitorJSONRequestBody = ProjectMonitorRequest
@@ -8047,6 +8089,20 @@ type ClientInterface interface {
 	// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/code-mappings/{code_mapping_id}/ (the `DeleteOrganizationCodeMapping` operationId).
 	DeleteOrganizationCodeMapping(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, codeMappingId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateOrganizationDashboardWithBody Edit an Organization's Custom Dashboard
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/ (the `UpdateOrganizationDashboard` operationId).
+	UpdateOrganizationDashboardWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrganizationDashboard Edit an Organization's Custom Dashboard
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/ (the `UpdateOrganizationDashboard` operationId).
+	UpdateOrganizationDashboard(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, body UpdateOrganizationDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrganizationMonitors List Monitors for an Organization
 	//
 	// Corresponds with GET /0/organizations/{organization_id_or_slug}/detectors/ (the `ListOrganizationMonitors` operationId).
@@ -8718,6 +8774,40 @@ func (c *Client) CreateOrganizationCodeMapping(ctx context.Context, organization
 // Corresponds with DELETE /0/organizations/{organization_id_or_slug}/code-mappings/{code_mapping_id}/ (the `DeleteOrganizationCodeMapping` operationId).
 func (c *Client) DeleteOrganizationCodeMapping(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, codeMappingId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteOrganizationCodeMappingRequest(c.Server, organizationIdOrSlug, codeMappingId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrganizationDashboardWithBody Edit an Organization's Custom Dashboard
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/ (the `UpdateOrganizationDashboard` operationId).
+func (c *Client) UpdateOrganizationDashboardWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrganizationDashboardRequestWithBody(c.Server, organizationIdOrSlug, dashboardId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrganizationDashboard Edit an Organization's Custom Dashboard
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/ (the `UpdateOrganizationDashboard` operationId).
+func (c *Client) UpdateOrganizationDashboard(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, body UpdateOrganizationDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrganizationDashboardRequest(c.Server, organizationIdOrSlug, dashboardId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10397,6 +10487,60 @@ func NewDeleteOrganizationCodeMappingRequest(server string, organizationIdOrSlug
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUpdateOrganizationDashboardRequest calls the generic UpdateOrganizationDashboard builder with application/json body
+func NewUpdateOrganizationDashboardRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, body UpdateOrganizationDashboardJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateOrganizationDashboardRequestWithBody(server, organizationIdOrSlug, dashboardId, "application/json", bodyReader)
+}
+
+// NewUpdateOrganizationDashboardRequestWithBody constructs an http.Request for the UpdateOrganizationDashboard method, with any body, and a specified content type
+func NewUpdateOrganizationDashboardRequestWithBody(server string, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "dashboard_id", dashboardId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/" + pathParam0 + "/dashboards/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13784,6 +13928,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/code-mappings/{code_mapping_id}/ (the `DeleteOrganizationCodeMapping` operationId).
 	DeleteOrganizationCodeMappingWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, codeMappingId string, reqEditors ...RequestEditorFn) (*DeleteOrganizationCodeMappingResponse, error)
 
+	// UpdateOrganizationDashboardWithBodyWithResponse Edit an Organization's Custom Dashboard
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/ (the `UpdateOrganizationDashboard` operationId).
+	UpdateOrganizationDashboardWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrganizationDashboardResponse, error)
+
+	// UpdateOrganizationDashboardWithResponse Edit an Organization's Custom Dashboard
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/ (the `UpdateOrganizationDashboard` operationId).
+	UpdateOrganizationDashboardWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, body UpdateOrganizationDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationDashboardResponse, error)
+
 	// ListOrganizationMonitorsWithResponse List Monitors for an Organization
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -14611,6 +14769,40 @@ func (r DeleteOrganizationCodeMappingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteOrganizationCodeMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateOrganizationDashboardResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateOrganizationDashboardResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateOrganizationDashboardResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateOrganizationDashboardResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateOrganizationDashboardResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -17245,6 +17437,32 @@ func (c *ClientWithResponses) DeleteOrganizationCodeMappingWithResponse(ctx cont
 	return ParseDeleteOrganizationCodeMappingResponse(rsp)
 }
 
+// UpdateOrganizationDashboardWithBodyWithResponse Edit an Organization's Custom Dashboard
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/ (the `UpdateOrganizationDashboard` operationId).
+func (c *ClientWithResponses) UpdateOrganizationDashboardWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrganizationDashboardResponse, error) {
+	rsp, err := c.UpdateOrganizationDashboardWithBody(ctx, organizationIdOrSlug, dashboardId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrganizationDashboardResponse(rsp)
+}
+
+// UpdateOrganizationDashboardWithResponse Edit an Organization's Custom Dashboard
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/dashboards/{dashboard_id}/ (the `UpdateOrganizationDashboard` operationId).
+func (c *ClientWithResponses) UpdateOrganizationDashboardWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, dashboardId string, body UpdateOrganizationDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationDashboardResponse, error) {
+	rsp, err := c.UpdateOrganizationDashboard(ctx, organizationIdOrSlug, dashboardId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrganizationDashboardResponse(rsp)
+}
+
 // ListOrganizationMonitorsWithResponse List Monitors for an Organization
 //
 // Returns a wrapper object for the known response body format(s).
@@ -18565,6 +18783,22 @@ func ParseDeleteOrganizationCodeMappingResponse(rsp *http.Response) (*DeleteOrga
 	}
 
 	response := &DeleteOrganizationCodeMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseUpdateOrganizationDashboardResponse parses an HTTP response from a UpdateOrganizationDashboardWithResponse call
+func ParseUpdateOrganizationDashboardResponse(rsp *http.Response) (*UpdateOrganizationDashboardResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateOrganizationDashboardResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
