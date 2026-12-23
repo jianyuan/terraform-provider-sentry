@@ -86,6 +86,8 @@ func newFakeDashboardAPI(t *testing.T) *httptest.Server {
 }
 
 func TestSentryDashboardResource_clearQueryLists(t *testing.T) {
+	t.Parallel()
+
 	server := newFakeDashboardAPI(t)
 
 	config := func(query string) string {
