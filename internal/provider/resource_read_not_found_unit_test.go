@@ -102,6 +102,7 @@ func TestResourceRead_removesResourceDeletedOutsideTerraform(t *testing.T) {
 		{"sentry_external_team/missing", NewExternalTeamResource, teamWithoutExternalTeams, map[string]string{"organization": "my-org", "team": "my-team", "id": "1"}},
 		{"sentry_organization_auth_token/404", NewOrganizationAuthTokenResource, notFound, map[string]string{"organization": "my-org", "id": "1"}},
 		{"sentry_organization_auth_token/missing", NewOrganizationAuthTokenResource, emptyList, map[string]string{"organization": "my-org", "id": "1"}},
+		{"sentry_organization_settings/404", NewOrganizationSettingsResource, notFound, map[string]string{"organization": "my-org", "id": "my-org"}},
 		{"sentry_project_codeowners/404", NewProjectCodeOwnersResource, notFound, with(map[string]string{"id": "1"})},
 		{"sentry_project_spike_protection/404", NewProjectSpikeProtectionResource, notFound, project},
 		{"sentry_project_inbound_data_filter/404", NewProjectInboundDataFilterResource, notFound, with(map[string]string{"filter_id": "browser-extensions"})},
