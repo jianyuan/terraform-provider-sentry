@@ -738,8 +738,12 @@ func (r *${resourceName}) Read(ctx context.Context, req resource.ReadRequest, re
     .with(
       { readStrategy: "custom" },
       () => dedent`
-        resp.Diagnostics.Append(r.read(ctx, &data)...)
+        found, diags := r.read(ctx, &data)
+        resp.Diagnostics.Append(diags...)
         if resp.Diagnostics.HasError() {
+          return
+        } else if !found {
+          resp.State.RemoveResource(ctx)
           return
         }
 

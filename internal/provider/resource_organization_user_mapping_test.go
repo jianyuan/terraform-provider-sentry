@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
@@ -67,7 +66,7 @@ func TestAccOrganizationUserMappingResource_basic(t *testing.T) {
 	}
 
 	userID := testAccOrganizationUserMappingFindUserID(t)
-	externalID := strconv.FormatInt(time.Now().UnixNano()%1_000_000_000, 10)
+	externalID := acctest.RandomWithPrefix("U")
 	externalName := "@" + acctest.RandomWithPrefix("tf-user")
 	externalNameUpdated := externalName + "-updated"
 	rn := "sentry_organization_user_mapping.test"
@@ -102,22 +101,8 @@ func TestAccOrganizationUserMappingResource_basic(t *testing.T) {
 			{
 				ResourceName: rn,
 				ImportState:  true,
-				// Sentry has no GET for external user mappings, so import only restores
-				// organization + internal_id (and id via read).
-				ImportStateVerify: false,
-				ImportStateCheck: func(states []*terraform.InstanceState) error {
-					if len(states) != 1 {
-						return fmt.Errorf("expected 1 state, got %d", len(states))
-					}
-					attrs := states[0].Attributes
-					if attrs["organization"] != acctest.TestOrganization {
-						return fmt.Errorf("organization = %q, want %q", attrs["organization"], acctest.TestOrganization)
-					}
-					if attrs["internal_id"] == "" {
-						return fmt.Errorf("internal_id is empty")
-					}
-					return nil
-				},
+				// Import reads every attribute from Sentry, so this also checks that external_id was stored.
+				ImportStateVerify: true,
 			},
 		},
 	})
