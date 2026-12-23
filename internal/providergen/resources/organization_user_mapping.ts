@@ -11,9 +11,8 @@ export default {
       integration so features such as issue assignment and commit attribution can
       resolve the correct person.
 
-      ~> **Note:** Sentry does not expose a read API for external user mappings. After
-      create or import, Terraform keeps the mapping attributes in state and does not
-      refresh them from the API on subsequent plans.
+      ~> **Note:** Sentry only returns these mappings through the organization members
+      API, so the auth token also needs the \`member:read\` scope.
     `,
   api: {
     model: "ExternalUser",
@@ -91,8 +90,9 @@ export default {
       name: "external_id",
       type: "string",
       description:
-        "The actor ID in the external provider (for example a GitLab or GitHub user ID).",
+        "The actor ID in the external provider (for example a GitLab or GitHub user ID, or a Slack member ID such as `U0123456789`).",
       computedOptionalRequired: "required",
+      validators: ["stringvalidator.LengthBetween(1, 64)"],
     },
   ],
 } satisfies Resource;

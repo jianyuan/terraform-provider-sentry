@@ -33,7 +33,7 @@ func (r *OrganizationUserMappingResource) Metadata(ctx context.Context, req reso
 
 func (r *OrganizationUserMappingResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a mapping between a Sentry organization member and an external identity\nprovider (for example GitHub, GitLab, Slack, or Jira Server).\n\nThese mappings link Sentry users to identities in an installed organization\nintegration so features such as issue assignment and commit attribution can\nresolve the correct person.\n\n~> **Note:** Sentry does not expose a read API for external user mappings. After\ncreate or import, Terraform keeps the mapping attributes in state and does not\nrefresh them from the API on subsequent plans.",
+		MarkdownDescription: "Manages a mapping between a Sentry organization member and an external identity\nprovider (for example GitHub, GitLab, Slack, or Jira Server).\n\nThese mappings link Sentry users to identities in an installed organization\nintegration so features such as issue assignment and commit attribution can\nresolve the correct person.\n\n~> **Note:** Sentry only returns these mappings through the organization members\nAPI, so the auth token also needs the `member:read` scope.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The resource ID in the form `organization/internal_id`.",
@@ -83,9 +83,12 @@ func (r *OrganizationUserMappingResource) Schema(ctx context.Context, req resour
 				CustomType:          supertypes.Int64Type{},
 			},
 			"external_id": schema.StringAttribute{
-				MarkdownDescription: "The actor ID in the external provider (for example a GitLab or GitHub user ID).",
+				MarkdownDescription: "The actor ID in the external provider (for example a GitLab or GitHub user ID, or a Slack member ID such as `U0123456789`).",
 				Required:            true,
 				CustomType:          supertypes.StringType{},
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 64),
+				},
 			},
 		},
 	}
@@ -136,8 +139,12 @@ func (r *OrganizationUserMappingResource) Read(ctx context.Context, req resource
 		return
 	}
 
-	resp.Diagnostics.Append(r.read(ctx, &data)...)
+	found, diags := r.read(ctx, &data)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
+		return
+	} else if !found {
+		resp.State.RemoveResource(ctx)
 		return
 	}
 

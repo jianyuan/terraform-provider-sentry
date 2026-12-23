@@ -3,32 +3,26 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
+	"github.com/jianyuan/terraform-provider-sentry/internal/diagutils"
 	"github.com/jianyuan/terraform-provider-sentry/internal/resourceid"
+	"github.com/jianyuan/terraform-provider-sentry/internal/sentryclient"
 	supertypes "github.com/orange-cloudavenue/terraform-plugin-framework-supertypes"
+	"github.com/samber/lo"
 )
 
 func (r *OrganizationUserMappingResource) getCreateJSONRequestBody(ctx context.Context, data OrganizationUserMappingResourceModel) (*apiclient.CreateOrganizationExternalUserJSONRequestBody, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	externalActorID, err := strconv.Atoi(data.ExternalId.ValueString())
-	if err != nil {
-		diags.AddError("Invalid Attribute", fmt.Sprintf("Unable to convert external_id to integer: %s", err))
-		return nil, diags
-	}
-
-	body := apiclient.CreateOrganizationExternalUserJSONRequestBody{
+	return &apiclient.CreateOrganizationExternalUserJSONRequestBody{
 		UserId:        int(data.UserId.ValueInt64()),
 		ExternalName:  data.ExternalName.ValueString(),
 		Provider:      data.ExternalProvider.ValueString(),
 		IntegrationId: int(data.IntegrationId.ValueInt64()),
-		Id:            externalActorID,
-	}
-
-	return &body, diags
+		ExternalId:    data.ExternalId.ValueString(),
+	}, nil
 }
 
 func (r *OrganizationUserMappingResource) getUpdateJSONRequestBody(ctx context.Context, data OrganizationUserMappingResourceModel) (*apiclient.UpdateOrganizationExternalUserJSONRequestBody, diag.Diagnostics) {
@@ -40,21 +34,43 @@ func (r *OrganizationUserMappingResource) getUpdateJSONRequestBody(ctx context.C
 	return &body, diags
 }
 
-func (r *OrganizationUserMappingResource) read(ctx context.Context, data *OrganizationUserMappingResourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
+// read finds the mapping through the organization members list, because Sentry has no endpoint to
+// retrieve external users. It reports false when the mapping no longer exists.
+func (r *OrganizationUserMappingResource) read(ctx context.Context, data *OrganizationUserMappingResourceModel) (found bool, diags diag.Diagnostics) {
+	params := &apiclient.ListOrganizationMembersParams{}
 
-	// No GET API for external user mappings; keep prior state.
-	if data.Id.IsNull() || data.Id.ValueString() == "" {
-		if !data.Organization.IsNull() && !data.InternalId.IsNull() {
-			id, err := resourceid.BuildPath2(data.Organization.ValueString(), data.InternalId.ValueString())
-			if err != nil {
-				diags.AddError("Invalid ID", err.Error())
-				return diags
+	for {
+		httpResp, err := r.apiClient.ListOrganizationMembersWithResponse(
+			ctx,
+			data.Organization.ValueString(),
+			params,
+			apiclient.WithQueryParam("expand", "externalUsers"),
+			apiclient.WithQueryParam("query", "hasExternalUsers:true"),
+		)
+		if err != nil {
+			diags.Append(diagutils.NewClientError("read", err))
+			return false, diags
+		} else if httpResp.StatusCode() == http.StatusNotFound {
+			return false, diags
+		} else if httpResp.StatusCode() != http.StatusOK || httpResp.JSON200 == nil {
+			diags.Append(diagutils.NewClientStatusError("read", httpResp.StatusCode(), httpResp.Body))
+			return false, diags
+		}
+
+		for _, member := range *httpResp.JSON200 {
+			for _, externalUser := range lo.FromPtr(member.ExternalUsers) {
+				if externalUser.Id == data.InternalId.ValueString() {
+					diags.Append(data.Fill(ctx, externalUser)...)
+					return true, diags
+				}
 			}
-			data.Id = supertypes.NewStringValue(id)
+		}
+
+		params.Cursor = sentryclient.ParseNextPaginationCursor(httpResp.HTTPResponse)
+		if params.Cursor == nil {
+			return false, diags
 		}
 	}
-	return diags
 }
 
 func (m *OrganizationUserMappingResourceModel) Fill(ctx context.Context, data apiclient.ExternalUser) (diags diag.Diagnostics) {
@@ -72,6 +88,8 @@ func (m *OrganizationUserMappingResourceModel) Fill(ctx context.Context, data ap
 
 	m.ExternalName = supertypes.NewStringValue(data.ExternalName)
 	m.ExternalProvider = supertypes.NewStringValue(data.Provider)
+	// Null when Sentry has no external ID, as for mappings created by v0.20.0, so the next plan adds it.
+	m.ExternalId = supertypes.NewStringPointerValue(data.ExternalId)
 
 	// Sentry's external-user update response omits userId. Keep the id from the request.
 	if data.UserId == "" {

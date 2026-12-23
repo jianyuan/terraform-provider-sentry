@@ -8,9 +8,8 @@ description: |-
   These mappings link Sentry users to identities in an installed organization
   integration so features such as issue assignment and commit attribution can
   resolve the correct person.
-  ~> Note: Sentry does not expose a read API for external user mappings. After
-  create or import, Terraform keeps the mapping attributes in state and does not
-  refresh them from the API on subsequent plans.
+  ~> Note: Sentry only returns these mappings through the organization members
+  API, so the auth token also needs the member:read scope.
 ---
 
 # sentry_organization_user_mapping (Resource)
@@ -22,9 +21,8 @@ These mappings link Sentry users to identities in an installed organization
 integration so features such as issue assignment and commit attribution can
 resolve the correct person.
 
-~> **Note:** Sentry does not expose a read API for external user mappings. After
-create or import, Terraform keeps the mapping attributes in state and does not
-refresh them from the API on subsequent plans.
+~> **Note:** Sentry only returns these mappings through the organization members
+API, so the auth token also needs the `member:read` scope.
 
 ## Example Usage
 
@@ -52,7 +50,7 @@ resource "sentry_organization_user_mapping" "jane_doe_gitlab" {
 
 ### Required
 
-- `external_id` (String) The actor ID in the external provider (for example a GitLab or GitHub user ID).
+- `external_id` (String) The actor ID in the external provider (for example a GitLab or GitHub user ID, or a Slack member ID such as `U0123456789`).
 - `external_name` (String) The display name of the identity in the external provider.
 - `external_provider` (String) The external identity provider. Valid values are `github`, `github_enterprise`, `jira_server`, `slack`, `gitlab`, `msteams`, and `custom_scm`.
 - `integration_id` (Number) The ID of the organization integration for the external provider.
@@ -72,6 +70,6 @@ The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/c
 
 ```shell
 # import using the organization slug and the mapping id from the Sentry API:
-# GET /api/0/organizations/[org-slug]/external-users/
+# GET /api/0/organizations/[org-slug]/members/?expand=externalUsers
 terraform import sentry_organization_user_mapping.jane_doe_gitlab org-slug/mapping-id
 ```
