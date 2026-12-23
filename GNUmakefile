@@ -29,15 +29,15 @@ fmt:
 
 .PHONY: test
 test:
-	go test ./... -v -cover -timeout=120s -parallel=10 $(TESTARGS)
+	go tool gotestsum -- ./... -cover -timeout=120s -parallel=10 $(TESTARGS)
 
 .PHONY: testacc
 testacc:
-	TF_ACC=1 go test ./... -v -cover -timeout 120m -p 2 -parallel=$(TESTACC_PARALLEL) $(TESTARGS)
+	TF_ACC=1 go tool gotestsum -- ./... -cover -timeout 120m -p 2 -parallel=$(TESTACC_PARALLEL) $(TESTARGS)
 
 .PHONY: sweep
 sweep:
 	# make sweep SWEEPARGS=-sweep-run=sentry_team
 	# set SWEEPARGS=-sweep-allow-failures to continue after first failure
 	@echo "WARNING: This will destroy infrastructure. Use only in development accounts."
-	go test ./internal/provider -v -sweep=$(SWEEP) $(SWEEPARGS) -timeout $(SWEEP_TIMEOUT)
+	go tool gotestsum --format standard-verbose -- ./internal/provider -sweep=$(SWEEP) $(SWEEPARGS) -timeout $(SWEEP_TIMEOUT)

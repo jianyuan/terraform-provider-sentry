@@ -1,8 +1,6 @@
-# Terraform Provider testing workflow.
+# Runs the acceptance tests, which need Sentry credentials.
 name: Acceptance Tests
 
-# This GitHub action runs your tests for each pull request and push.
-# Optionally, you can turn it on using a schedule for regular testing.
 on:
   workflow_dispatch:
   push:
@@ -12,49 +10,73 @@ on:
   # to an API change, even if the code did not change.
   schedule:
     - cron: "0 0 * * *"
-  # Runs PRs (from forks and from this repo) with secrets. PR code can read every
-  # secret this job exposes, so the job uses the "test-external" environment,
-  # which needs a maintainer to approve each run after reviewing the diff.
+  # Runs PRs (from forks and from this repo) with secrets. PR code can read every secret the test
+  # job exposes, so a maintainer must review the diff and approve each run first. GitHub always
+  # takes this file from main for this event, so a PR cannot remove the approval.
   pull_request_target:
     types: [opened, synchronize, reopened]
 
-# Testing only needs permissions to read the repository contents.
-permissions:
-  contents: read
-
-concurrency:
-  # Shared with the sweep workflow so a sweep never deletes resources from a run in progress.
-  group: sentry-test-org-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+permissions: {}
 
 jobs:
+  # A separate job, so one approval covers every Terraform version and a run that is waiting for
+  # approval does not block the queue for the shared organization.
+  approve:
+    name: Approve PR
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Holds no secrets, only the required reviewers.
+    environment: test-external
+    # A new push replaces the older run that is still waiting for approval.
+    concurrency:
+      group: acceptance-approval-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "Approved $HEAD_SHA"
+
   # Run acceptance tests in a matrix with Terraform CLI versions
   test:
     name: Terraform Provider Acceptance Tests
+    needs: approve
+    # Only a PR needs the approval. Any other result than success stops a PR run.
+    if: >-
+      !cancelled() &&
+      (needs.approve.result == 'success' || github.event_name != 'pull_request_target')
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: ${{ github.event_name == 'pull_request_target' && 'test-external' || 'test' }}
+    permissions:
+      contents: read
+    # Holds the secrets. Only workflows that run from main can use it.
+    environment: test
+    # The tests share one Sentry organization, so run one job at a time across all runs. Shared
+    # with the sweep workflow so a sweep never deletes resources from a run in progress.
+    concurrency:
+      group: sentry-acceptance
+      queue: max
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         terraform:
           - "1.17.*"
+    # Actions are pinned to commits because a moved tag could read the secrets.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # On pull_request_target, check out the exact PR commit that was approved.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-          # PR runs only start after approval of the "test-external" environment.
+          # PR runs only get here after approval of the "test-external" environment.
           allow-unsafe-pr-checkout: ${{ github.event_name == 'pull_request_target' }}
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: "go.mod"
           cache-dependency-path: "go.sum"
           # PR code must not write to the default-branch cache that release builds restore.
           cache: ${{ github.event_name != 'pull_request_target' }}
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: ${{ matrix.terraform }}
           terraform_wrapper: false

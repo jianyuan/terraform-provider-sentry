@@ -99,6 +99,10 @@ func init() {
 }
 
 func PreCheck(t *testing.T) {
+	// Some tests call this before resource.Test, which has its own TF_ACC skip.
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless TF_ACC is set")
+	}
 	if v := os.Getenv("SENTRY_AUTH_TOKEN"); v == "" {
 		t.Fatal("SENTRY_AUTH_TOKEN must be set for acceptance tests")
 	}
