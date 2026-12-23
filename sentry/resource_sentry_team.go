@@ -3,6 +3,7 @@ package sentry
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -156,25 +157,23 @@ func resourceSentryTeamRead(ctx context.Context, d *schema.ResourceData, meta in
 
 // importSentryTeam imports a team by an `organization/slug` ID or by identity.
 func importSentryTeam(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
-	if d.Id() != "" {
-		return importOrganizationAndID(ctx, d, meta)
+	if d.Id() == "" {
+		identity, err := d.Identity()
+		if err != nil {
+			return nil, err
+		}
+
+		org, _ := identity.Get("organization").(string)
+		slug, _ := identity.Get("slug").(string)
+		if org == "" || slug == "" {
+			return nil, errors.New("importing a team by identity requires both organization and slug")
+		}
+
+		// Go through the import ID so that both forms get the same validation.
+		d.SetId(fmt.Sprintf("%s/%s", org, slug))
 	}
 
-	identity, err := d.Identity()
-	if err != nil {
-		return nil, err
-	}
-	org, _ := identity.Get("organization").(string)
-	slug, _ := identity.Get("slug").(string)
-	if org == "" || slug == "" {
-		return nil, errors.New("importing a team by identity requires both organization and slug")
-	}
-
-	d.SetId(slug)
-	if err := d.Set("organization", org); err != nil {
-		return nil, err
-	}
-	return []*schema.ResourceData{d}, nil
+	return importOrganizationAndID(ctx, d, meta)
 }
 
 func resourceSentryTeamUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {

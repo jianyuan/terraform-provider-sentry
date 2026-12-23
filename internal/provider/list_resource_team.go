@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -12,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
+	"github.com/jianyuan/terraform-provider-sentry/internal/diagutils"
 	"github.com/jianyuan/terraform-provider-sentry/internal/sentryclient"
 )
 
@@ -35,6 +35,33 @@ type TeamListResource struct {
 
 type TeamListResourceModel struct {
 	Organization types.String `tfsdk:"organization"`
+}
+
+// TeamListResourceResultModel matches what the SDKv2 `sentry_team` resource
+// stores after a read, except for the implicit SDKv2 "id" attribute, which is
+// left null: Terraform would copy it into the configuration that
+// `terraform query -generate-config-out` writes, where the SDK rejects it.
+type TeamListResourceResultModel struct {
+	Id           types.String `tfsdk:"id"`
+	Organization types.String `tfsdk:"organization"`
+	Name         types.String `tfsdk:"name"`
+	Slug         types.String `tfsdk:"slug"`
+	InternalId   types.String `tfsdk:"internal_id"`
+	TeamId       types.String `tfsdk:"team_id"`
+	HasAccess    types.Bool   `tfsdk:"has_access"`
+	IsPending    types.Bool   `tfsdk:"is_pending"`
+	IsMember     types.Bool   `tfsdk:"is_member"`
+}
+
+func (m *TeamListResourceResultModel) Fill(ctx context.Context, team apiclient.Team) (diags diag.Diagnostics) {
+	m.Name = types.StringValue(team.Name)
+	m.Slug = types.StringValue(team.Slug)
+	m.InternalId = types.StringValue(team.Id)
+	m.TeamId = types.StringValue(team.Id)
+	m.HasAccess = types.BoolPointerValue(team.HasAccess)
+	m.IsPending = types.BoolPointerValue(team.IsPending)
+	m.IsMember = types.BoolPointerValue(team.IsMember)
+	return
 }
 
 func (r *TeamListResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -72,10 +99,10 @@ func (r *TeamListResource) List(ctx context.Context, req list.ListRequest, strea
 		for {
 			httpResp, err := r.apiClient.ListOrganizationTeamsWithResponse(ctx, org, params)
 			if err != nil {
-				push(listErrorResult(fmt.Sprintf("Unable to list teams, got error: %s", err)))
+				push(listErrorResult(diagutils.NewClientError("list teams", err)))
 				return
 			} else if httpResp.StatusCode() != http.StatusOK || httpResp.JSON200 == nil {
-				push(listErrorResult(fmt.Sprintf("Unable to list teams, got status code %d: %s", httpResp.StatusCode(), string(httpResp.Body))))
+				push(listErrorResult(diagutils.NewClientStatusError("list teams", httpResp.StatusCode(), httpResp.Body)))
 				return
 			}
 
@@ -106,29 +133,16 @@ func (r *TeamListResource) listResult(ctx context.Context, req list.ListRequest,
 	result.Diagnostics.Append(result.Identity.SetAttribute(ctx, path.Root("slug"), team.Slug)...)
 
 	if req.IncludeResource {
-		// Match what the SDKv2 resource stores after a read, except for the
-		// implicit SDKv2 "id" attribute: Terraform would copy it into the
-		// configuration that `terraform query -generate-config-out` writes,
-		// where the SDK rejects it. Import uses the identity instead.
-		for name, value := range map[string]any{
-			"organization": org,
-			"name":         team.Name,
-			"slug":         team.Slug,
-			"internal_id":  team.Id,
-			"team_id":      team.Id,
-			"has_access":   types.BoolPointerValue(team.HasAccess),
-			"is_pending":   types.BoolPointerValue(team.IsPending),
-			"is_member":    types.BoolPointerValue(team.IsMember),
-		} {
-			result.Diagnostics.Append(result.Resource.SetAttribute(ctx, path.Root(name), value)...)
+		resourceData := TeamListResourceResultModel{
+			Organization: types.StringValue(org),
 		}
+		result.Diagnostics.Append(resourceData.Fill(ctx, team)...)
+		result.Diagnostics.Append(result.Resource.Set(ctx, &resourceData)...)
 	}
 
 	return result
 }
 
-func listErrorResult(detail string) list.ListResult {
-	return list.ListResult{
-		Diagnostics: diag.Diagnostics{diag.NewErrorDiagnostic("Client Error", detail)},
-	}
+func listErrorResult(d diag.Diagnostic) list.ListResult {
+	return list.ListResult{Diagnostics: diag.Diagnostics{d}}
 }

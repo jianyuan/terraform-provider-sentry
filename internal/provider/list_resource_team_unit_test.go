@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strconv"
 	"sync"
@@ -189,6 +190,33 @@ list "sentry_team" "all" {
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectIdentity(rn, teamIdentity("gamma-renamed")),
 				},
+			},
+		},
+	})
+}
+
+func TestTeamResource_importIdentityRejectsPath(t *testing.T) {
+	t.Parallel()
+
+	server := newTeamTestServer(t, newFakeTeamStore())
+
+	resource.UnitTest(t, resource.TestCase{
+		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+			tfversion.SkipBelow(tfversion.Version1_12_0),
+		},
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testTeamUnitConfig(server.URL, "gamma") + `
+import {
+	to = sentry_team.test
+	identity = {
+		organization = "test-org"
+		slug         = "../../organizations/test-org"
+	}
+}
+`,
+				ExpectError: regexp.MustCompile("unexpected ID format"),
 			},
 		},
 	})
