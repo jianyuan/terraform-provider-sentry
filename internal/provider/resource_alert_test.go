@@ -1280,3 +1280,111 @@ func testAccAlertResourceConfig(projectName, monitorName, name, opsgenieTeamName
 		}
 	`, acctest.TestOrganization, acctest.TestOpsgenieIntegrationKey, opsgenieTeamName)
 }
+
+func TestAccAlertResource_multipleActionFilters(t *testing.T) {
+	projectName := acctest.RandomWithPrefix("tf-project")
+	alertName := acctest.RandomWithPrefix("tf-alert")
+	rn := "sentry_alert.test"
+
+	expectTaggedEventValues := func(values ...string) statecheck.StateCheck {
+		blocks := make([]knownvalue.Check, len(values))
+		for i, value := range values {
+			blocks[i] = knownvalue.ObjectPartial(map[string]knownvalue.Check{
+				"conditions": knownvalue.ListExact([]knownvalue.Check{
+					knownvalue.ObjectPartial(map[string]knownvalue.Check{
+						"tagged_event": knownvalue.ObjectExact(map[string]knownvalue.Check{
+							"key":   knownvalue.StringExact("url"),
+							"match": knownvalue.StringExact("co"),
+							"value": knownvalue.StringExact(value),
+						}),
+					}),
+				}),
+			})
+		}
+		return statecheck.ExpectKnownValue(rn, tfjsonpath.New("action_filters"), knownvalue.ListExact(blocks))
+	}
+
+	var workflow apiclient.OrganizationWorkflow
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccAlertResourceMultipleActionFiltersConfig(projectName, alertName, "tasks"),
+				ConfigStateChecks: []statecheck.StateCheck{
+					stateCheckAlertExists(rn, &workflow),
+					expectTaggedEventValues("tasks"),
+				},
+			},
+			{
+				Config: testAccAlertResourceMultipleActionFiltersConfig(projectName, alertName, "tasks", "automations", "billing"),
+				ConfigStateChecks: []statecheck.StateCheck{
+					expectTaggedEventValues("tasks", "automations", "billing"),
+				},
+			},
+			{
+				Config: testAccAlertResourceMultipleActionFiltersConfig(projectName, alertName, "billing", "tasks", "automations"),
+				ConfigStateChecks: []statecheck.StateCheck{
+					expectTaggedEventValues("billing", "tasks", "automations"),
+				},
+			},
+		},
+	})
+}
+
+func testAccAlertResourceMultipleActionFiltersConfig(projectName, alertName string, urls ...string) string {
+	var actionFilters strings.Builder
+	for _, url := range urls {
+		fmt.Fprintf(&actionFilters, `
+				{
+					logic_type = "all"
+					conditions = [
+						{
+							tagged_event = {
+								key   = "url"
+								match = "co"
+								value = %q
+							}
+						},
+					]
+					actions = [
+						{
+							email = {
+								target_type      = "issue_owners"
+								fallthrough_type = "AllMembers"
+							}
+						},
+					]
+				},`, url)
+	}
+
+	return fmt.Sprintf(`
+		resource "sentry_project" "test" {
+			organization = "%[1]s"
+			teams        = ["%[2]s"]
+			name         = "%[3]s"
+			platform     = "go"
+		}
+
+		data "sentry_project_issue_stream_monitor" "test" {
+			organization = "%[1]s"
+			project      = sentry_project.test.slug
+		}
+
+		resource "sentry_alert" "test" {
+			organization      = "%[1]s"
+			name              = "%[4]s"
+			frequency_minutes = 1440
+			monitor_ids       = [data.sentry_project_issue_stream_monitor.test.id]
+
+			trigger_conditions = [
+				{
+					first_seen_event = {}
+				},
+			]
+
+			action_filters = [%[5]s
+			]
+		}
+	`, acctest.TestOrganization, acctest.TestTeam.Slug, projectName, alertName, actionFilters.String())
+}

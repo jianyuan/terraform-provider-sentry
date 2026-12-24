@@ -1241,6 +1241,15 @@ func (m *AlertResourceModel) Fill(ctx context.Context, data apiclient.Organizati
 		return diags
 	}
 
+	// Keep the prior blocks to restore their order after reading, see reorderAlertActionFilters.
+	var priorActionFilters []*AlertResourceModelActionFiltersItem
+	if m.ActionFilters.IsKnown() {
+		priorActionFilters = fwdiag.Merge(m.ActionFilters.Get(ctx))(&diags)
+		if diags.HasError() {
+			return
+		}
+	}
+
 	var outActionFilters []AlertResourceModelActionFiltersItem
 	for _, actionFilter := range actionFilters {
 		// Conditions
@@ -1655,7 +1664,7 @@ func (m *AlertResourceModel) Fill(ctx context.Context, data apiclient.Organizati
 			Actions:    supertypes.NewListNestedObjectValueOfValueSlice(ctx, outActions),
 		})
 	}
-	m.ActionFilters = supertypes.NewListNestedObjectValueOfValueSlice(ctx, outActionFilters)
+	m.ActionFilters = supertypes.NewListNestedObjectValueOfValueSlice(ctx, reorderAlertActionFilters(ctx, priorActionFilters, outActionFilters))
 
 	return
 }
