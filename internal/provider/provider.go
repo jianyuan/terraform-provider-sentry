@@ -180,6 +180,7 @@ func (p *SentryProvider) Resources(ctx context.Context) []func() resource.Resour
 		NewOrganizationRepositoryResource,
 		NewOrganizationSettingsResource,
 		NewProjectCodeOwnersResource,
+		NewProjectCustomInboundFilterResource,
 		NewProjectInboundDataFilterResource,
 		NewProjectResource,
 		NewProjectSpikeProtectionResource,
