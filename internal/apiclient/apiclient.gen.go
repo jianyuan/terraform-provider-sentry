@@ -1496,6 +1496,32 @@ type CreateExternalUser struct {
 	UserId        int    `json:"user_id"`
 }
 
+// CustomInboundFilter defines model for CustomInboundFilter.
+type CustomInboundFilter struct {
+	Active     bool                           `json:"active"`
+	Conditions []CustomInboundFilterCondition `json:"conditions"`
+	DataType   string                         `json:"dataType"`
+	Id         string                         `json:"id"`
+	Name       *string                        `json:"name,omitempty"`
+	Notes      *string                        `json:"notes,omitempty"`
+}
+
+// CustomInboundFilterCondition defines model for CustomInboundFilterCondition.
+type CustomInboundFilterCondition struct {
+	Operator string   `json:"operator"`
+	Type     string   `json:"type"`
+	Value    []string `json:"value"`
+}
+
+// CustomInboundFilterRequest defines model for CustomInboundFilterRequest.
+type CustomInboundFilterRequest struct {
+	Active     *bool                          `json:"active,omitempty"`
+	Conditions []CustomInboundFilterCondition `json:"conditions"`
+	DataType   string                         `json:"dataType"`
+	Name       *string                        `json:"name,omitempty"`
+	Notes      *string                        `json:"notes,omitempty"`
+}
+
 // DashboardWidgetLayoutRequest defines model for DashboardWidgetLayoutRequest.
 type DashboardWidgetLayoutRequest struct {
 	H    int `json:"h"`
@@ -3602,6 +3628,12 @@ type CreateProjectCodeOwnersJSONRequestBody CreateProjectCodeOwnersJSONBody
 
 // UpdateProjectCodeOwnersJSONRequestBody defines body for UpdateProjectCodeOwners for application/json ContentType.
 type UpdateProjectCodeOwnersJSONRequestBody UpdateProjectCodeOwnersJSONBody
+
+// CreateProjectCustomInboundFilterJSONRequestBody defines body for CreateProjectCustomInboundFilter for application/json ContentType.
+type CreateProjectCustomInboundFilterJSONRequestBody = CustomInboundFilterRequest
+
+// UpdateProjectCustomInboundFilterJSONRequestBody defines body for UpdateProjectCustomInboundFilter for application/json ContentType.
+type UpdateProjectCustomInboundFilterJSONRequestBody = CustomInboundFilterRequest
 
 // CreateProjectClientKeyJSONRequestBody defines body for CreateProjectClientKey for application/json ContentType.
 type CreateProjectClientKeyJSONRequestBody CreateProjectClientKeyJSONBody
@@ -8456,6 +8488,44 @@ type ClientInterface interface {
 	// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/codeowners/{codeowners_id}/ (the `UpdateProjectCodeOwners` operationId).
 	UpdateProjectCodeOwners(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, codeownersId string, body UpdateProjectCodeOwnersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateProjectCustomInboundFilterWithBody Create a Custom Inbound Filter
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/ (the `CreateProjectCustomInboundFilter` operationId).
+	CreateProjectCustomInboundFilterWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProjectCustomInboundFilter Create a Custom Inbound Filter
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/ (the `CreateProjectCustomInboundFilter` operationId).
+	CreateProjectCustomInboundFilter(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, body CreateProjectCustomInboundFilterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteProjectCustomInboundFilter Delete a Custom Inbound Filter
+	//
+	// Corresponds with DELETE /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `DeleteProjectCustomInboundFilter` operationId).
+	DeleteProjectCustomInboundFilter(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProjectCustomInboundFilter Retrieve a Custom Inbound Filter
+	//
+	// Corresponds with GET /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `GetProjectCustomInboundFilter` operationId).
+	GetProjectCustomInboundFilter(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateProjectCustomInboundFilterWithBody Update a Custom Inbound Filter
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `UpdateProjectCustomInboundFilter` operationId).
+	UpdateProjectCustomInboundFilterWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateProjectCustomInboundFilter Update a Custom Inbound Filter
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `UpdateProjectCustomInboundFilter` operationId).
+	UpdateProjectCustomInboundFilter(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, body UpdateProjectCustomInboundFilterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListProjectClientKeys List Client Keys
 	//
 	// Corresponds with GET /0/projects/{organization_id_or_slug}/{project_id_or_slug}/keys/ (the `ListProjectClientKeys` operationId).
@@ -9731,6 +9801,104 @@ func (c *Client) UpdateProjectCodeOwnersWithBody(ctx context.Context, organizati
 // Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/codeowners/{codeowners_id}/ (the `UpdateProjectCodeOwners` operationId).
 func (c *Client) UpdateProjectCodeOwners(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, codeownersId string, body UpdateProjectCodeOwnersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateProjectCodeOwnersRequest(c.Server, organizationIdOrSlug, projectIdOrSlug, codeownersId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProjectCustomInboundFilterWithBody Create a Custom Inbound Filter
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/ (the `CreateProjectCustomInboundFilter` operationId).
+func (c *Client) CreateProjectCustomInboundFilterWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectCustomInboundFilterRequestWithBody(c.Server, organizationIdOrSlug, projectIdOrSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProjectCustomInboundFilter Create a Custom Inbound Filter
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/ (the `CreateProjectCustomInboundFilter` operationId).
+func (c *Client) CreateProjectCustomInboundFilter(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, body CreateProjectCustomInboundFilterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectCustomInboundFilterRequest(c.Server, organizationIdOrSlug, projectIdOrSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteProjectCustomInboundFilter Delete a Custom Inbound Filter
+//
+// Corresponds with DELETE /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `DeleteProjectCustomInboundFilter` operationId).
+func (c *Client) DeleteProjectCustomInboundFilter(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteProjectCustomInboundFilterRequest(c.Server, organizationIdOrSlug, projectIdOrSlug, filterId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProjectCustomInboundFilter Retrieve a Custom Inbound Filter
+//
+// Corresponds with GET /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `GetProjectCustomInboundFilter` operationId).
+func (c *Client) GetProjectCustomInboundFilter(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectCustomInboundFilterRequest(c.Server, organizationIdOrSlug, projectIdOrSlug, filterId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateProjectCustomInboundFilterWithBody Update a Custom Inbound Filter
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `UpdateProjectCustomInboundFilter` operationId).
+func (c *Client) UpdateProjectCustomInboundFilterWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateProjectCustomInboundFilterRequestWithBody(c.Server, organizationIdOrSlug, projectIdOrSlug, filterId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateProjectCustomInboundFilter Update a Custom Inbound Filter
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `UpdateProjectCustomInboundFilter` operationId).
+func (c *Client) UpdateProjectCustomInboundFilter(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, body UpdateProjectCustomInboundFilterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateProjectCustomInboundFilterRequest(c.Server, organizationIdOrSlug, projectIdOrSlug, filterId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12620,6 +12788,217 @@ func NewUpdateProjectCodeOwnersRequestWithBody(server string, organizationIdOrSl
 	return req, nil
 }
 
+// NewCreateProjectCustomInboundFilterRequest calls the generic CreateProjectCustomInboundFilter builder with application/json body
+func NewCreateProjectCustomInboundFilterRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, body CreateProjectCustomInboundFilterJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateProjectCustomInboundFilterRequestWithBody(server, organizationIdOrSlug, projectIdOrSlug, "application/json", bodyReader)
+}
+
+// NewCreateProjectCustomInboundFilterRequestWithBody constructs an http.Request for the CreateProjectCustomInboundFilter method, with any body, and a specified content type
+func NewCreateProjectCustomInboundFilterRequestWithBody(server string, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "project_id_or_slug", projectIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/projects/" + pathParam0 + "/" + pathParam1 + "/custom-inbound-filters/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteProjectCustomInboundFilterRequest constructs an http.Request for the DeleteProjectCustomInboundFilter method
+func NewDeleteProjectCustomInboundFilterRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "project_id_or_slug", projectIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "filter_id", filterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/projects/" + pathParam0 + "/" + pathParam1 + "/custom-inbound-filters/" + pathParam2 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetProjectCustomInboundFilterRequest constructs an http.Request for the GetProjectCustomInboundFilter method
+func NewGetProjectCustomInboundFilterRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "project_id_or_slug", projectIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "filter_id", filterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/projects/" + pathParam0 + "/" + pathParam1 + "/custom-inbound-filters/" + pathParam2 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateProjectCustomInboundFilterRequest calls the generic UpdateProjectCustomInboundFilter builder with application/json body
+func NewUpdateProjectCustomInboundFilterRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, body UpdateProjectCustomInboundFilterJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateProjectCustomInboundFilterRequestWithBody(server, organizationIdOrSlug, projectIdOrSlug, filterId, "application/json", bodyReader)
+}
+
+// NewUpdateProjectCustomInboundFilterRequestWithBody constructs an http.Request for the UpdateProjectCustomInboundFilter method, with any body, and a specified content type
+func NewUpdateProjectCustomInboundFilterRequestWithBody(server string, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "project_id_or_slug", projectIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "filter_id", filterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/projects/" + pathParam0 + "/" + pathParam1 + "/custom-inbound-filters/" + pathParam2 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListProjectClientKeysRequest constructs an http.Request for the ListProjectClientKeys method
 func NewListProjectClientKeysRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, params *ListProjectClientKeysParams) (*http.Request, error) {
 	var err error
@@ -14340,6 +14719,48 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/codeowners/{codeowners_id}/ (the `UpdateProjectCodeOwners` operationId).
 	UpdateProjectCodeOwnersWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, codeownersId string, body UpdateProjectCodeOwnersJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateProjectCodeOwnersResponse, error)
+
+	// CreateProjectCustomInboundFilterWithBodyWithResponse Create a Custom Inbound Filter
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/ (the `CreateProjectCustomInboundFilter` operationId).
+	CreateProjectCustomInboundFilterWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectCustomInboundFilterResponse, error)
+
+	// CreateProjectCustomInboundFilterWithResponse Create a Custom Inbound Filter
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/ (the `CreateProjectCustomInboundFilter` operationId).
+	CreateProjectCustomInboundFilterWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, body CreateProjectCustomInboundFilterJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectCustomInboundFilterResponse, error)
+
+	// DeleteProjectCustomInboundFilterWithResponse Delete a Custom Inbound Filter
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `DeleteProjectCustomInboundFilter` operationId).
+	DeleteProjectCustomInboundFilterWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, reqEditors ...RequestEditorFn) (*DeleteProjectCustomInboundFilterResponse, error)
+
+	// GetProjectCustomInboundFilterWithResponse Retrieve a Custom Inbound Filter
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `GetProjectCustomInboundFilter` operationId).
+	GetProjectCustomInboundFilterWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, reqEditors ...RequestEditorFn) (*GetProjectCustomInboundFilterResponse, error)
+
+	// UpdateProjectCustomInboundFilterWithBodyWithResponse Update a Custom Inbound Filter
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `UpdateProjectCustomInboundFilter` operationId).
+	UpdateProjectCustomInboundFilterWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateProjectCustomInboundFilterResponse, error)
+
+	// UpdateProjectCustomInboundFilterWithResponse Update a Custom Inbound Filter
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `UpdateProjectCustomInboundFilter` operationId).
+	UpdateProjectCustomInboundFilterWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, body UpdateProjectCustomInboundFilterJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateProjectCustomInboundFilterResponse, error)
 
 	// ListProjectClientKeysWithResponse List Client Keys
 	//
@@ -16372,6 +16793,163 @@ func (r UpdateProjectCodeOwnersResponse) ContentType() string {
 	return ""
 }
 
+type CreateProjectCustomInboundFilterResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CustomInboundFilter
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateProjectCustomInboundFilterResponse) GetJSON201() *CustomInboundFilter {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateProjectCustomInboundFilterResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateProjectCustomInboundFilterResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateProjectCustomInboundFilterResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateProjectCustomInboundFilterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteProjectCustomInboundFilterResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteProjectCustomInboundFilterResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteProjectCustomInboundFilterResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteProjectCustomInboundFilterResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteProjectCustomInboundFilterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProjectCustomInboundFilterResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CustomInboundFilter
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProjectCustomInboundFilterResponse) GetJSON200() *CustomInboundFilter {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProjectCustomInboundFilterResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectCustomInboundFilterResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectCustomInboundFilterResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectCustomInboundFilterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateProjectCustomInboundFilterResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CustomInboundFilter
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateProjectCustomInboundFilterResponse) GetJSON200() *CustomInboundFilter {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateProjectCustomInboundFilterResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateProjectCustomInboundFilterResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateProjectCustomInboundFilterResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateProjectCustomInboundFilterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListProjectClientKeysResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -18204,6 +18782,84 @@ func (c *ClientWithResponses) UpdateProjectCodeOwnersWithResponse(ctx context.Co
 	return ParseUpdateProjectCodeOwnersResponse(rsp)
 }
 
+// CreateProjectCustomInboundFilterWithBodyWithResponse Create a Custom Inbound Filter
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/ (the `CreateProjectCustomInboundFilter` operationId).
+func (c *ClientWithResponses) CreateProjectCustomInboundFilterWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectCustomInboundFilterResponse, error) {
+	rsp, err := c.CreateProjectCustomInboundFilterWithBody(ctx, organizationIdOrSlug, projectIdOrSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectCustomInboundFilterResponse(rsp)
+}
+
+// CreateProjectCustomInboundFilterWithResponse Create a Custom Inbound Filter
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/ (the `CreateProjectCustomInboundFilter` operationId).
+func (c *ClientWithResponses) CreateProjectCustomInboundFilterWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, body CreateProjectCustomInboundFilterJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectCustomInboundFilterResponse, error) {
+	rsp, err := c.CreateProjectCustomInboundFilter(ctx, organizationIdOrSlug, projectIdOrSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectCustomInboundFilterResponse(rsp)
+}
+
+// DeleteProjectCustomInboundFilterWithResponse Delete a Custom Inbound Filter
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `DeleteProjectCustomInboundFilter` operationId).
+func (c *ClientWithResponses) DeleteProjectCustomInboundFilterWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, reqEditors ...RequestEditorFn) (*DeleteProjectCustomInboundFilterResponse, error) {
+	rsp, err := c.DeleteProjectCustomInboundFilter(ctx, organizationIdOrSlug, projectIdOrSlug, filterId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteProjectCustomInboundFilterResponse(rsp)
+}
+
+// GetProjectCustomInboundFilterWithResponse Retrieve a Custom Inbound Filter
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `GetProjectCustomInboundFilter` operationId).
+func (c *ClientWithResponses) GetProjectCustomInboundFilterWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, reqEditors ...RequestEditorFn) (*GetProjectCustomInboundFilterResponse, error) {
+	rsp, err := c.GetProjectCustomInboundFilter(ctx, organizationIdOrSlug, projectIdOrSlug, filterId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectCustomInboundFilterResponse(rsp)
+}
+
+// UpdateProjectCustomInboundFilterWithBodyWithResponse Update a Custom Inbound Filter
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `UpdateProjectCustomInboundFilter` operationId).
+func (c *ClientWithResponses) UpdateProjectCustomInboundFilterWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateProjectCustomInboundFilterResponse, error) {
+	rsp, err := c.UpdateProjectCustomInboundFilterWithBody(ctx, organizationIdOrSlug, projectIdOrSlug, filterId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateProjectCustomInboundFilterResponse(rsp)
+}
+
+// UpdateProjectCustomInboundFilterWithResponse Update a Custom Inbound Filter
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/projects/{organization_id_or_slug}/{project_id_or_slug}/custom-inbound-filters/{filter_id}/ (the `UpdateProjectCustomInboundFilter` operationId).
+func (c *ClientWithResponses) UpdateProjectCustomInboundFilterWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, projectIdOrSlug ProjectIdOrSlug, filterId string, body UpdateProjectCustomInboundFilterJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateProjectCustomInboundFilterResponse, error) {
+	rsp, err := c.UpdateProjectCustomInboundFilter(ctx, organizationIdOrSlug, projectIdOrSlug, filterId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateProjectCustomInboundFilterResponse(rsp)
+}
+
 // ListProjectClientKeysWithResponse List Client Keys
 //
 // Returns a wrapper object for the known response body format(s).
@@ -19981,6 +20637,133 @@ func ParseUpdateProjectCodeOwnersResponse(rsp *http.Response) (*UpdateProjectCod
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ProjectCodeOwners
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateProjectCustomInboundFilterResponse parses an HTTP response from a CreateProjectCustomInboundFilterWithResponse call
+func ParseCreateProjectCustomInboundFilterResponse(rsp *http.Response) (*CreateProjectCustomInboundFilterResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateProjectCustomInboundFilterResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CustomInboundFilter
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteProjectCustomInboundFilterResponse parses an HTTP response from a DeleteProjectCustomInboundFilterWithResponse call
+func ParseDeleteProjectCustomInboundFilterResponse(rsp *http.Response) (*DeleteProjectCustomInboundFilterResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteProjectCustomInboundFilterResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectCustomInboundFilterResponse parses an HTTP response from a GetProjectCustomInboundFilterWithResponse call
+func ParseGetProjectCustomInboundFilterResponse(rsp *http.Response) (*GetProjectCustomInboundFilterResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectCustomInboundFilterResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CustomInboundFilter
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateProjectCustomInboundFilterResponse parses an HTTP response from a UpdateProjectCustomInboundFilterWithResponse call
+func ParseUpdateProjectCustomInboundFilterResponse(rsp *http.Response) (*UpdateProjectCustomInboundFilterResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateProjectCustomInboundFilterResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CustomInboundFilter
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
