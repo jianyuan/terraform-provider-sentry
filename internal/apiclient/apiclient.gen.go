@@ -2526,7 +2526,7 @@ type ProjectMonitorConfigMetricIssue struct {
 // ProjectMonitorConfigUptimeDomainFailure defines model for ProjectMonitor_Config_UptimeDomainFailure.
 type ProjectMonitorConfigUptimeDomainFailure struct {
 	DowntimeThreshold int64                                       `json:"downtimeThreshold"`
-	Environment       string                                      `json:"environment"`
+	Environment       nullable.Nullable[string]                   `json:"environment"`
 	Mode              ProjectMonitorConfigUptimeDomainFailureMode `json:"mode"`
 	RecoveryThreshold int64                                       `json:"recoveryThreshold"`
 }

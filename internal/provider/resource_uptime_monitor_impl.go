@@ -44,13 +44,20 @@ func (r *UptimeMonitorResource) getCreateJSONRequestBody(ctx context.Context, da
 		outDs.Assertion.SetNull()
 	}
 
-	var outConfig apiclient.ProjectMonitorConfig
-	if err := outConfig.FromProjectMonitorConfigUptimeDomainFailure(apiclient.ProjectMonitorConfigUptimeDomainFailure{
+	inConfig := apiclient.ProjectMonitorConfigUptimeDomainFailure{
 		Mode:              apiclient.ProjectMonitorConfigUptimeDomainFailureMode(sentrydata.UptimeMonitorModeNameToId["MANUAL"]),
-		Environment:       data.Environment.Get(),
 		RecoveryThreshold: data.RecoveryThreshold.Get(),
 		DowntimeThreshold: data.DowntimeThreshold.Get(),
-	}); err != nil {
+	}
+	if data.Environment.IsKnown() {
+		inConfig.Environment.Set(data.Environment.Get())
+	} else {
+		// Sentry requires the key to be present, so send an explicit null.
+		inConfig.Environment.SetNull()
+	}
+
+	var outConfig apiclient.ProjectMonitorConfig
+	if err := outConfig.FromProjectMonitorConfigUptimeDomainFailure(inConfig); err != nil {
 		diags.AddError("Error marshalling JSON", err.Error())
 		return nil, diags
 	}
@@ -177,7 +184,11 @@ func (m *UptimeMonitorResourceModel) Fill(ctx context.Context, data apiclient.Pr
 	m.TimeoutMs.Set(dataSource.QueryObj.TimeoutMs)
 
 	if config, err := data.Config.AsProjectMonitorConfigUptimeDomainFailure(); err == nil {
-		m.Environment.Set(config.Environment)
+		if v, err := config.Environment.Get(); err == nil {
+			m.Environment.Set(v)
+		} else {
+			m.Environment.SetNull()
+		}
 		m.RecoveryThreshold.Set(config.RecoveryThreshold)
 		m.DowntimeThreshold.Set(config.DowntimeThreshold)
 	} else {

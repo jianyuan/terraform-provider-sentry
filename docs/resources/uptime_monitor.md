@@ -111,7 +111,6 @@ resource "sentry_uptime_monitor" "test" {
 
 ### Required
 
-- `environment` (String) Name of the environment to create uptime issues in.
 - `interval_seconds` (Number) The amount of time between each uptime check request. Valid values are: `60`, `300`, `600`, `1200`, `1800`, and `3600`.
 - `method` (String) The HTTP method to use for the request. Valid values are: `GET`, `POST`, `HEAD`, `PUT`, `DELETE`, `PATCH`, and `OPTIONS`.
 - `name` (String) The name of this monitor.
@@ -127,6 +126,7 @@ resource "sentry_uptime_monitor" "test" {
 - `description` (String) A description of the monitor. Will be used in the resulting issue.
 - `downtime_threshold` (Number) Number of consecutive failed checks required to mark monitor as down. Defaults to `3`.
 - `enabled` (Boolean) Whether the monitor is enabled. Defaults to `true`.
+- `environment` (String) Name of the environment to create uptime issues in. Omit or set to `null` to not assign an environment.
 - `headers` (Map of String) The headers to send with the request.
 - `owner` (Attributes) Sentry will assign new issues to this assignee. (see [below for nested schema](#nestedatt--owner))
 - `recovery_threshold` (Number) Number of consecutive successful checks required to mark monitor as recovered. Defaults to `1`.
