@@ -12,8 +12,22 @@ resource "sentry_organization_repository" "github" {
   identifier       = "my-github-organization/my-github-repo"
 }
 
+# GitLab
+data "sentry_organization_integration" "gitlab" {
+  organization = "my-organization"
+  provider_key = "gitlab"
+  name         = "my-gitlab-group"
+}
+
+resource "sentry_organization_repository" "gitlab" {
+  organization     = "my-organization"
+  integration_type = "gitlab"
+  integration_id   = data.sentry_organization_integration.gitlab.id
+  identifier       = "12345678" # GitLab project ID
+}
+
 # Azure DevOps
-data "sentry_organization_repository" "vsts" {
+data "sentry_organization_integration" "vsts" {
   organization = "my-organization"
   provider_key = "vsts"
   name         = "my-azure-devops-organization"

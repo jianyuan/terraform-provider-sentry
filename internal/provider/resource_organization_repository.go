@@ -56,7 +56,7 @@ func (r *OrganizationRepositoryResource) Schema(ctx context.Context, req resourc
 				},
 			},
 			"identifier": schema.StringAttribute{
-				MarkdownDescription: "The identifier of the repository. For GitHub, GitLab and BitBucket, it is `{organization}/{repository}`. For VSTS, it is the [repository ID](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/repositories/get#get-a-repository-by-repositoryid).",
+				MarkdownDescription: "The identifier of the repository. For GitHub and Bitbucket, it is `{organization}/{repository}`. For Bitbucket Server, it is `{project}/{repository}`. For GitLab, it is the numeric [project ID](https://docs.gitlab.com/user/project/working_with_projects/#find-the-project-id). For VSTS, it is the [repository ID](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/repositories/get#get-a-repository-by-repositoryid).",
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
