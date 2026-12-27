@@ -27,8 +27,22 @@ resource "sentry_organization_repository" "github" {
   identifier       = "my-github-organization/my-github-repo"
 }
 
+# GitLab
+data "sentry_organization_integration" "gitlab" {
+  organization = "my-organization"
+  provider_key = "gitlab"
+  name         = "my-gitlab-group"
+}
+
+resource "sentry_organization_repository" "gitlab" {
+  organization     = "my-organization"
+  integration_type = "gitlab"
+  integration_id   = data.sentry_organization_integration.gitlab.id
+  identifier       = "12345678" # GitLab project ID
+}
+
 # Azure DevOps
-data "sentry_organization_repository" "vsts" {
+data "sentry_organization_integration" "vsts" {
   organization = "my-organization"
   provider_key = "vsts"
   name         = "my-azure-devops-organization"
@@ -47,7 +61,7 @@ resource "sentry_organization_repository" "vsts" {
 
 ### Required
 
-- `identifier` (String) The identifier of the repository. For GitHub, GitLab and BitBucket, it is `{organization}/{repository}`. For VSTS, it is the [repository ID](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/repositories/get#get-a-repository-by-repositoryid).
+- `identifier` (String) The identifier of the repository. For GitHub and Bitbucket, it is `{organization}/{repository}`. For Bitbucket Server, it is `{project}/{repository}`. For GitLab, it is the numeric [project ID](https://docs.gitlab.com/user/project/working_with_projects/#find-the-project-id). For VSTS, it is the [repository ID](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/repositories/get#get-a-repository-by-repositoryid).
 - `integration_id` (String) The ID of the organization integration. Source from the URL `https://<organization>.sentry.io/settings/integrations/<integration-type>/<integration-id>/` or use the `sentry_organization_integration` data source.
 - `integration_type` (String) The type of the organization integration. Supported values are `github`, `github_enterprise`, `gitlab`, `vsts` (Azure DevOps), `bitbucket`, and `bitbucket_server`.
 - `organization` (String) The organization of this resource.
@@ -63,5 +77,7 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-terraform import sentry_organization_repository.this org-slug/integration-type/integration-id/internal-id
+# The last part is the repository's `id` in the Sentry API, not its `identifier`.
+# The `sentry_all_organization_repositories` data source returns the full import ID as `import_id`.
+terraform import sentry_organization_repository.this org-slug/integration-type/integration-id/repository-id
 ```
