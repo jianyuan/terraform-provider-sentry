@@ -71,7 +71,11 @@ func (m *UptimeMonitorDataSourceModel) fill(ctx context.Context, data apiclient.
 	m.TimeoutMs.Set(dataSource.QueryObj.TimeoutMs)
 
 	if config, err := data.Config.AsProjectMonitorConfigUptimeDomainFailure(); err == nil {
-		m.Environment.Set(config.Environment)
+		if v, err := config.Environment.Get(); err == nil {
+			m.Environment.Set(v)
+		} else {
+			m.Environment.SetNull()
+		}
 		m.RecoveryThreshold.Set(config.RecoveryThreshold)
 		m.DowntimeThreshold.Set(config.DowntimeThreshold)
 	} else {

@@ -196,6 +196,60 @@ func TestAccUptimeMonitorResource_basic(t *testing.T) {
 	})
 }
 
+func TestAccUptimeMonitorResource_environment(t *testing.T) {
+	projectName := acctest.RandomWithPrefix("tf-project")
+	monitorName := acctest.RandomWithPrefix("tf-uptime-monitor")
+	rn := "sentry_uptime_monitor.test"
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccUptimeMonitorResourceConfig(projectName, monitorName, `
+					url = "https://sentry.io"
+					method = "GET"
+					interval_seconds = 60
+					timeout_ms = 5000
+				`),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(rn, tfjsonpath.New("environment"), knownvalue.Null()),
+				},
+			},
+			{
+				ResourceName:      rn,
+				ImportState:       true,
+				ImportStateIdFunc: resourceid.ImportState2PartIDFunc(rn, "organization", "id"),
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccUptimeMonitorResourceConfig(projectName, monitorName, `
+					url = "https://sentry.io"
+					method = "GET"
+					interval_seconds = 60
+					timeout_ms = 5000
+
+					environment = "production"
+				`),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(rn, tfjsonpath.New("environment"), knownvalue.StringExact("production")),
+				},
+			},
+			{
+				Config: testAccUptimeMonitorResourceConfig(projectName, monitorName, `
+					url = "https://sentry.io"
+					method = "GET"
+					interval_seconds = 60
+					timeout_ms = 5000
+				`),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(rn, tfjsonpath.New("environment"), knownvalue.Null()),
+				},
+			},
+		},
+	})
+}
+
 func testAccUptimeMonitorResourceConfig(projectName, name, extras string) string {
 	return fmt.Sprintf(`
 		resource "sentry_project" "test" {

@@ -154,8 +154,10 @@ export default {
     {
       name: "environment",
       type: "string",
-      description: "Name of the environment to create uptime issues in.",
-      computedOptionalRequired: "required",
+      description:
+        "Name of the environment to create uptime issues in. Omit or set to `null` to not assign an environment.",
+      computedOptionalRequired: "optional",
+      nullable: true,
     },
     {
       name: "recovery_threshold",

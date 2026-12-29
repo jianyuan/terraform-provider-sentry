@@ -150,8 +150,8 @@ func (r *UptimeMonitorResource) Schema(ctx context.Context, req resource.SchemaR
 				CustomType:          supertypes.Int64Type{},
 			},
 			"environment": schema.StringAttribute{
-				MarkdownDescription: "Name of the environment to create uptime issues in.",
-				Required:            true,
+				MarkdownDescription: "Name of the environment to create uptime issues in. Omit or set to `null` to not assign an environment.",
+				Optional:            true,
 				CustomType:          supertypes.StringType{},
 			},
 			"recovery_threshold": schema.Int64Attribute{
