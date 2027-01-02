@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -16,7 +17,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/jianyuan/go-sentry/v2/sentry"
 	"github.com/jianyuan/terraform-provider-sentry/internal/apiclient"
 	"github.com/jianyuan/terraform-provider-sentry/internal/diagutils"
 	"github.com/jianyuan/terraform-provider-sentry/internal/resourceid"
@@ -34,19 +34,16 @@ type TeamMemberResourceModel struct {
 	EffectiveRole types.String `tfsdk:"effective_role"`
 }
 
-func (data *TeamMemberResourceModel) Fill(organization string, team string, memberId string, role *string, effectiveRole *string) error {
-	if id, err := resourceid.BuildPath3(organization, team, memberId); err != nil {
-		return err
-	} else {
-		data.Id = types.StringValue(id)
+func (data *TeamMemberResourceModel) Fill(ctx context.Context, effectiveRole *string) (diags diag.Diagnostics) {
+	id, err := resourceid.BuildPath3(data.Organization.ValueString(), data.Team.ValueString(), data.MemberId.ValueString())
+	if err != nil {
+		diags.Append(diagutils.NewFillError(err))
+		return
 	}
-	data.Organization = types.StringValue(organization)
-	data.MemberId = types.StringValue(memberId)
-	data.Team = types.StringValue(team)
-	data.Role = types.StringPointerValue(role)
+	data.Id = types.StringValue(id)
 	data.EffectiveRole = types.StringPointerValue(effectiveRole)
 
-	return nil
+	return
 }
 
 var _ resource.Resource = &TeamMemberResource{}
@@ -173,22 +170,24 @@ func (r *TeamMemberResource) getEffectiveTeamRole(ctx context.Context, organizat
 	return &member.TeamRoleList[0].Id, nil
 }
 
-func (r *TeamMemberResource) updateRole(ctx context.Context, organization string, memberId string, team string, role string) (*string, error) {
+func (r *TeamMemberResource) updateRole(ctx context.Context, organization string, memberId string, team string, role string) error {
 	r.roleMu.Lock()
 	defer r.roleMu.Unlock()
 
-	member, _, err := r.client.TeamMembers.Update(ctx, organization, memberId, team, &sentry.UpdateTeamMemberParams{
-		TeamRole: sentry.String(role),
+	httpResp, err := r.apiClient.UpdateOrganizationMemberTeamWithResponse(ctx, organization, memberId, team, apiclient.UpdateOrganizationMemberTeamJSONRequestBody{
+		TeamRole: role,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("unable to update team member role (organization=%s, team=%s, member_id=%s), got error: %s", organization, team, memberId, err)
+		return fmt.Errorf("unable to update team member role (organization=%s, team=%s, member_id=%s), got error: %w", organization, team, memberId, err)
+	} else if httpResp.StatusCode() != http.StatusOK || httpResp.JSON200 == nil {
+		return fmt.Errorf("unable to update team member role (organization=%s, team=%s, member_id=%s), got status code %d: %s", organization, team, memberId, httpResp.StatusCode(), string(httpResp.Body))
 	}
 
-	if !sentry.BoolValue(member.IsActive) {
-		return nil, fmt.Errorf("team member is not active")
+	if !httpResp.JSON200.IsActive {
+		return fmt.Errorf("team member is not active")
 	}
 
-	return member.TeamRole, nil
+	return nil
 }
 
 func (r *TeamMemberResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -201,7 +200,7 @@ func (r *TeamMemberResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	_, _, err := r.client.TeamMembers.Create(
+	httpResp, err := r.apiClient.AddOrganizationMemberTeamWithResponse(
 		ctx,
 		data.Organization.ValueString(),
 		data.MemberId.ValueString(),
@@ -211,16 +210,19 @@ func (r *TeamMemberResource) Create(ctx context.Context, req resource.CreateRequ
 		resp.Diagnostics.Append(diagutils.NewClientError("create", err))
 		return
 	}
+	switch httpResp.StatusCode() {
+	case http.StatusCreated, http.StatusNoContent: // Added, or already on the team.
+	case http.StatusAccepted:
+		resp.Diagnostics.AddError("Client error", "Unable to create, the auth token can't add members to this team. Sentry created an access request instead, which must be approved before the member joins the team.")
+		return
+	default:
+		resp.Diagnostics.Append(diagutils.NewClientStatusError("create", httpResp.StatusCode(), httpResp.Body))
+		return
+	}
 
 	// The member is on the team now, so save it before the steps below can fail. Otherwise Terraform loses track of it.
-	if err := data.Fill(
-		data.Organization.ValueString(),
-		data.Team.ValueString(),
-		data.MemberId.ValueString(),
-		data.Role.ValueStringPointer(),
-		nil,
-	); err != nil {
-		resp.Diagnostics.Append(diagutils.NewFillError(err))
+	resp.Diagnostics.Append(data.Fill(ctx, nil)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -229,7 +231,7 @@ func (r *TeamMemberResource) Create(ctx context.Context, req resource.CreateRequ
 	}
 
 	if !data.Role.IsNull() {
-		_, err = r.updateRole(ctx, data.Organization.ValueString(), data.MemberId.ValueString(), data.Team.ValueString(), data.Role.ValueString())
+		err = r.updateRole(ctx, data.Organization.ValueString(), data.MemberId.ValueString(), data.Team.ValueString(), data.Role.ValueString())
 		if err != nil {
 			resp.Diagnostics.Append(diagutils.NewClientError("create", err))
 			return
@@ -242,14 +244,8 @@ func (r *TeamMemberResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	if err := data.Fill(
-		data.Organization.ValueString(),
-		data.Team.ValueString(),
-		data.MemberId.ValueString(),
-		data.Role.ValueStringPointer(),
-		effectiveRole,
-	); err != nil {
-		resp.Diagnostics.Append(diagutils.NewFillError(err))
+	resp.Diagnostics.Append(data.Fill(ctx, effectiveRole)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -277,14 +273,8 @@ func (r *TeamMemberResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	if err := data.Fill(
-		data.Organization.ValueString(),
-		data.Team.ValueString(),
-		data.MemberId.ValueString(),
-		data.Role.ValueStringPointer(),
-		effectiveRole,
-	); err != nil {
-		resp.Diagnostics.Append(diagutils.NewFillError(err))
+	resp.Diagnostics.Append(data.Fill(ctx, effectiveRole)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -304,7 +294,7 @@ func (r *TeamMemberResource) Update(ctx context.Context, req resource.UpdateRequ
 
 	// Update the role if it has changed
 	if !plan.Role.Equal(state.Role) {
-		_, err := r.updateRole(ctx, plan.Organization.ValueString(), plan.MemberId.ValueString(), plan.Team.ValueString(), plan.Role.ValueString())
+		err := r.updateRole(ctx, plan.Organization.ValueString(), plan.MemberId.ValueString(), plan.Team.ValueString(), plan.Role.ValueString())
 		if err != nil {
 			resp.Diagnostics.Append(diagutils.NewClientError("update", err))
 			return
@@ -316,14 +306,8 @@ func (r *TeamMemberResource) Update(ctx context.Context, req resource.UpdateRequ
 			return
 		}
 
-		if err := plan.Fill(
-			plan.Organization.ValueString(),
-			plan.Team.ValueString(),
-			plan.MemberId.ValueString(),
-			plan.Role.ValueStringPointer(),
-			effectiveRole,
-		); err != nil {
-			resp.Diagnostics.Append(diagutils.NewFillError(err))
+		resp.Diagnostics.Append(plan.Fill(ctx, effectiveRole)...)
+		if resp.Diagnostics.HasError() {
 			return
 		}
 	}
@@ -341,19 +325,20 @@ func (r *TeamMemberResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 
-	_, apiResp, err := r.client.TeamMembers.Delete(
+	httpResp, err := r.apiClient.DeleteOrganizationMemberTeamWithResponse(
 		ctx,
 		data.Organization.ValueString(),
 		data.MemberId.ValueString(),
 		data.Team.ValueString(),
 	)
-	// The membership is already gone (e.g. the team was deleted or re-slugged
-	// out-of-band), so treat a 404 as a successful delete.
-	if apiResp != nil && apiResp.StatusCode == http.StatusNotFound {
-		return
-	}
 	if err != nil {
 		resp.Diagnostics.Append(diagutils.NewClientError("delete", err))
+		return
+	}
+	// The membership is already gone (e.g. the team was deleted or re-slugged
+	// out-of-band), so treat a 404 as a successful delete.
+	if httpResp.StatusCode() != http.StatusOK && httpResp.StatusCode() != http.StatusNotFound {
+		resp.Diagnostics.Append(diagutils.NewClientStatusError("delete", httpResp.StatusCode(), httpResp.Body))
 		return
 	}
 }

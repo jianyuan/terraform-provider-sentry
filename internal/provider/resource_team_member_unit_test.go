@@ -24,6 +24,8 @@ type fakeTeamMemberAPI struct {
 	onTeam  bool
 	role    any
 	creates int
+	// needsApproval makes adding the member create an access request instead.
+	needsApproval bool
 	// failRoleUpdate makes role updates return 400.
 	failRoleUpdate bool
 	// failMemberRead makes reading the member return 400.
@@ -78,6 +80,14 @@ func newFakeTeamMemberAPI(t *testing.T) (*fakeTeamMemberAPI, *httptest.Server) {
 		})
 	})
 	mux.HandleFunc("POST "+teamPath, func(w http.ResponseWriter, r *http.Request) {
+		if f.onTeam {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if f.needsApproval {
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
 		f.onTeam, f.role = true, nil
 		f.creates++
 		w.WriteHeader(http.StatusCreated)
@@ -217,6 +227,46 @@ func TestTeamMemberResource_createFailsAfterAdd(t *testing.T) {
 				},
 			)
 		})
+	}
+}
+
+// An access request doesn't add the member, so nothing is saved and the next apply tries again.
+func TestTeamMemberResource_accessRequest(t *testing.T) {
+	t.Parallel()
+
+	f, server := newFakeTeamMemberAPI(t)
+	config := testTeamMemberUnitConfig(server.URL, "")
+
+	testTeamMemberUnit(t, f,
+		resource.TestStep{
+			PreConfig:   f.set(func(f *fakeTeamMemberAPI) { f.needsApproval = true }),
+			Config:      config,
+			ExpectError: regexp.MustCompile(`access\s+request`),
+		},
+		resource.TestStep{
+			PreConfig: f.set(func(f *fakeTeamMemberAPI) { f.needsApproval = false }),
+			Config:    config,
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction("sentry_team_member.test", plancheck.ResourceActionCreate),
+			}},
+		},
+	)
+}
+
+func TestTeamMemberResource_alreadyOnTeam(t *testing.T) {
+	t.Parallel()
+
+	f, server := newFakeTeamMemberAPI(t)
+	f.onTeam = true
+
+	testTeamMemberUnit(t, f, resource.TestStep{
+		Config: testTeamMemberUnitConfig(server.URL, `role = "admin"`),
+		ConfigStateChecks: []statecheck.StateCheck{
+			statecheck.ExpectKnownValue("sentry_team_member.test", tfjsonpath.New("effective_role"), knownvalue.StringExact("admin")),
+		},
+	})
+	if f.creates != 0 {
+		t.Fatalf("expected no creates, got %d", f.creates)
 	}
 }
 

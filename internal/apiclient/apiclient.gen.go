@@ -1691,6 +1691,12 @@ type OrganizationMember struct {
 	} `json:"user"`
 }
 
+// OrganizationMemberTeam defines model for OrganizationMemberTeam.
+type OrganizationMemberTeam struct {
+	IsActive bool                      `json:"isActive"`
+	TeamRole nullable.Nullable[string] `json:"teamRole"`
+}
+
 // OrganizationMemberWithRoles defines model for OrganizationMemberWithRoles.
 type OrganizationMemberWithRoles struct {
 	Email        string                     `json:"email"`
@@ -3329,6 +3335,11 @@ type UpdateOrganizationMemberJSONBody struct {
 	TeamRoles *[]TeamRole `json:"teamRoles,omitempty"`
 }
 
+// UpdateOrganizationMemberTeamJSONBody defines body for UpdateOrganizationMemberTeam for application/json ContentType.
+type UpdateOrganizationMemberTeamJSONBody struct {
+	TeamRole string `json:"teamRole"`
+}
+
 // CreateOrganizationAuthTokenJSONBody defines body for CreateOrganizationAuthToken for application/json ContentType.
 type CreateOrganizationAuthTokenJSONBody struct {
 	Name   string   `json:"name"`
@@ -3569,6 +3580,9 @@ type CreateOrganizationMemberJSONRequestBody CreateOrganizationMemberJSONBody
 
 // UpdateOrganizationMemberJSONRequestBody defines body for UpdateOrganizationMember for application/json ContentType.
 type UpdateOrganizationMemberJSONRequestBody UpdateOrganizationMemberJSONBody
+
+// UpdateOrganizationMemberTeamJSONRequestBody defines body for UpdateOrganizationMemberTeam for application/json ContentType.
+type UpdateOrganizationMemberTeamJSONRequestBody UpdateOrganizationMemberTeamJSONBody
 
 // CreateOrganizationAuthTokenJSONRequestBody defines body for CreateOrganizationAuthToken for application/json ContentType.
 type CreateOrganizationAuthTokenJSONRequestBody CreateOrganizationAuthTokenJSONBody
@@ -8232,6 +8246,30 @@ type ClientInterface interface {
 	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/ (the `UpdateOrganizationMember` operationId).
 	UpdateOrganizationMember(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, body UpdateOrganizationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteOrganizationMemberTeam Delete an Organization Member from a Team
+	//
+	// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `DeleteOrganizationMemberTeam` operationId).
+	DeleteOrganizationMemberTeam(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddOrganizationMemberTeam Add an Organization Member to a Team
+	//
+	// Corresponds with POST /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `AddOrganizationMemberTeam` operationId).
+	AddOrganizationMemberTeam(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrganizationMemberTeamWithBody Update an Organization Member's Team Role
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `UpdateOrganizationMemberTeam` operationId).
+	UpdateOrganizationMemberTeamWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrganizationMemberTeam Update an Organization Member's Team Role
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `UpdateOrganizationMemberTeam` operationId).
+	UpdateOrganizationMemberTeam(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, body UpdateOrganizationMemberTeamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrganizationAuthTokens List an Organization's Org Auth Tokens
 	//
 	// Corresponds with GET /0/organizations/{organization_id_or_slug}/org-auth-tokens/ (the `ListOrganizationAuthTokens` operationId).
@@ -9147,6 +9185,70 @@ func (c *Client) UpdateOrganizationMemberWithBody(ctx context.Context, organizat
 // Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/ (the `UpdateOrganizationMember` operationId).
 func (c *Client) UpdateOrganizationMember(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, body UpdateOrganizationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateOrganizationMemberRequest(c.Server, organizationIdOrSlug, memberId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteOrganizationMemberTeam Delete an Organization Member from a Team
+//
+// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `DeleteOrganizationMemberTeam` operationId).
+func (c *Client) DeleteOrganizationMemberTeam(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteOrganizationMemberTeamRequest(c.Server, organizationIdOrSlug, memberId, teamIdOrSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddOrganizationMemberTeam Add an Organization Member to a Team
+//
+// Corresponds with POST /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `AddOrganizationMemberTeam` operationId).
+func (c *Client) AddOrganizationMemberTeam(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddOrganizationMemberTeamRequest(c.Server, organizationIdOrSlug, memberId, teamIdOrSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrganizationMemberTeamWithBody Update an Organization Member's Team Role
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `UpdateOrganizationMemberTeam` operationId).
+func (c *Client) UpdateOrganizationMemberTeamWithBody(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrganizationMemberTeamRequestWithBody(c.Server, organizationIdOrSlug, memberId, teamIdOrSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrganizationMemberTeam Update an Organization Member's Team Role
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `UpdateOrganizationMemberTeam` operationId).
+func (c *Client) UpdateOrganizationMemberTeam(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, body UpdateOrganizationMemberTeamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrganizationMemberTeamRequest(c.Server, organizationIdOrSlug, memberId, teamIdOrSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11313,6 +11415,163 @@ func NewUpdateOrganizationMemberRequestWithBody(server string, organizationIdOrS
 	}
 
 	operationPath := "/0/organizations/" + pathParam0 + "/members/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteOrganizationMemberTeamRequest constructs an http.Request for the DeleteOrganizationMemberTeam method
+func NewDeleteOrganizationMemberTeamRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "member_id", memberId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "team_id_or_slug", teamIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/" + pathParam0 + "/members/" + pathParam1 + "/teams/" + pathParam2 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddOrganizationMemberTeamRequest constructs an http.Request for the AddOrganizationMemberTeam method
+func NewAddOrganizationMemberTeamRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "member_id", memberId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "team_id_or_slug", teamIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/" + pathParam0 + "/members/" + pathParam1 + "/teams/" + pathParam2 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateOrganizationMemberTeamRequest calls the generic UpdateOrganizationMemberTeam builder with application/json body
+func NewUpdateOrganizationMemberTeamRequest(server string, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, body UpdateOrganizationMemberTeamJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateOrganizationMemberTeamRequestWithBody(server, organizationIdOrSlug, memberId, teamIdOrSlug, "application/json", bodyReader)
+}
+
+// NewUpdateOrganizationMemberTeamRequestWithBody constructs an http.Request for the UpdateOrganizationMemberTeam method, with any body, and a specified content type
+func NewUpdateOrganizationMemberTeamRequestWithBody(server string, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "organization_id_or_slug", organizationIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "member_id", memberId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "team_id_or_slug", teamIdOrSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/0/organizations/" + pathParam0 + "/members/" + pathParam1 + "/teams/" + pathParam2 + "/"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -14089,6 +14348,34 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/ (the `UpdateOrganizationMember` operationId).
 	UpdateOrganizationMemberWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, body UpdateOrganizationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationMemberResponse, error)
 
+	// DeleteOrganizationMemberTeamWithResponse Delete an Organization Member from a Team
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `DeleteOrganizationMemberTeam` operationId).
+	DeleteOrganizationMemberTeamWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*DeleteOrganizationMemberTeamResponse, error)
+
+	// AddOrganizationMemberTeamWithResponse Add an Organization Member to a Team
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `AddOrganizationMemberTeam` operationId).
+	AddOrganizationMemberTeamWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*AddOrganizationMemberTeamResponse, error)
+
+	// UpdateOrganizationMemberTeamWithBodyWithResponse Update an Organization Member's Team Role
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `UpdateOrganizationMemberTeam` operationId).
+	UpdateOrganizationMemberTeamWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrganizationMemberTeamResponse, error)
+
+	// UpdateOrganizationMemberTeamWithResponse Update an Organization Member's Team Role
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `UpdateOrganizationMemberTeam` operationId).
+	UpdateOrganizationMemberTeamWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, body UpdateOrganizationMemberTeamJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationMemberTeamResponse, error)
+
 	// ListOrganizationAuthTokensWithResponse List an Organization's Org Auth Tokens
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -15390,6 +15677,115 @@ func (r UpdateOrganizationMemberResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateOrganizationMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteOrganizationMemberTeamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteOrganizationMemberTeamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteOrganizationMemberTeamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteOrganizationMemberTeamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteOrganizationMemberTeamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddOrganizationMemberTeamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r AddOrganizationMemberTeamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddOrganizationMemberTeamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddOrganizationMemberTeamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddOrganizationMemberTeamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateOrganizationMemberTeamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrganizationMemberTeam
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateOrganizationMemberTeamResponse) GetJSON200() *OrganizationMemberTeam {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateOrganizationMemberTeamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateOrganizationMemberTeamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateOrganizationMemberTeamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateOrganizationMemberTeamResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -17736,6 +18132,58 @@ func (c *ClientWithResponses) UpdateOrganizationMemberWithResponse(ctx context.C
 	return ParseUpdateOrganizationMemberResponse(rsp)
 }
 
+// DeleteOrganizationMemberTeamWithResponse Delete an Organization Member from a Team
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `DeleteOrganizationMemberTeam` operationId).
+func (c *ClientWithResponses) DeleteOrganizationMemberTeamWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*DeleteOrganizationMemberTeamResponse, error) {
+	rsp, err := c.DeleteOrganizationMemberTeam(ctx, organizationIdOrSlug, memberId, teamIdOrSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteOrganizationMemberTeamResponse(rsp)
+}
+
+// AddOrganizationMemberTeamWithResponse Add an Organization Member to a Team
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `AddOrganizationMemberTeam` operationId).
+func (c *ClientWithResponses) AddOrganizationMemberTeamWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, reqEditors ...RequestEditorFn) (*AddOrganizationMemberTeamResponse, error) {
+	rsp, err := c.AddOrganizationMemberTeam(ctx, organizationIdOrSlug, memberId, teamIdOrSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddOrganizationMemberTeamResponse(rsp)
+}
+
+// UpdateOrganizationMemberTeamWithBodyWithResponse Update an Organization Member's Team Role
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `UpdateOrganizationMemberTeam` operationId).
+func (c *ClientWithResponses) UpdateOrganizationMemberTeamWithBodyWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrganizationMemberTeamResponse, error) {
+	rsp, err := c.UpdateOrganizationMemberTeamWithBody(ctx, organizationIdOrSlug, memberId, teamIdOrSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrganizationMemberTeamResponse(rsp)
+}
+
+// UpdateOrganizationMemberTeamWithResponse Update an Organization Member's Team Role
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /0/organizations/{organization_id_or_slug}/members/{member_id}/teams/{team_id_or_slug}/ (the `UpdateOrganizationMemberTeam` operationId).
+func (c *ClientWithResponses) UpdateOrganizationMemberTeamWithResponse(ctx context.Context, organizationIdOrSlug OrganizationIdOrSlug, memberId MemberId, teamIdOrSlug TeamIdOrSlug, body UpdateOrganizationMemberTeamJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationMemberTeamResponse, error) {
+	rsp, err := c.UpdateOrganizationMemberTeam(ctx, organizationIdOrSlug, memberId, teamIdOrSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrganizationMemberTeamResponse(rsp)
+}
+
 // ListOrganizationAuthTokensWithResponse List an Organization's Org Auth Tokens
 //
 // Returns a wrapper object for the known response body format(s).
@@ -19240,6 +19688,76 @@ func ParseUpdateOrganizationMemberResponse(rsp *http.Response) (*UpdateOrganizat
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteOrganizationMemberTeamResponse parses an HTTP response from a DeleteOrganizationMemberTeamWithResponse call
+func ParseDeleteOrganizationMemberTeamResponse(rsp *http.Response) (*DeleteOrganizationMemberTeamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteOrganizationMemberTeamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseAddOrganizationMemberTeamResponse parses an HTTP response from a AddOrganizationMemberTeamWithResponse call
+func ParseAddOrganizationMemberTeamResponse(rsp *http.Response) (*AddOrganizationMemberTeamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddOrganizationMemberTeamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseUpdateOrganizationMemberTeamResponse parses an HTTP response from a UpdateOrganizationMemberTeamWithResponse call
+func ParseUpdateOrganizationMemberTeamResponse(rsp *http.Response) (*UpdateOrganizationMemberTeamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateOrganizationMemberTeamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrganizationMemberTeam
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
 
 	case rsp.StatusCode == 401:
 		break // No content-type
