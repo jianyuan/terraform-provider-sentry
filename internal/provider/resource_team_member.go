@@ -34,7 +34,7 @@ type TeamMemberResourceModel struct {
 	EffectiveRole types.String `tfsdk:"effective_role"`
 }
 
-func (data *TeamMemberResourceModel) Fill(organization string, team string, memberId string, role *string, effectiveRole string) error {
+func (data *TeamMemberResourceModel) Fill(organization string, team string, memberId string, role *string, effectiveRole *string) error {
 	if id, err := resourceid.BuildPath3(organization, team, memberId); err != nil {
 		return err
 	} else {
@@ -44,7 +44,7 @@ func (data *TeamMemberResourceModel) Fill(organization string, team string, memb
 	data.MemberId = types.StringValue(memberId)
 	data.Team = types.StringValue(team)
 	data.Role = types.StringPointerValue(role)
-	data.EffectiveRole = types.StringValue(effectiveRole)
+	data.EffectiveRole = types.StringPointerValue(effectiveRole)
 
 	return nil
 }
@@ -140,6 +140,14 @@ func (r *TeamMemberResource) getEffectiveTeamRole(ctx context.Context, organizat
 	}
 	member := memberHttpResp.JSON200
 
+	// Sentry lists every team the member is on, with a null role when none is set explicitly.
+	memberTeamRole, ok := lo.Find(member.TeamRoles, func(teamRole apiclient.TeamRole) bool {
+		return teamRole.TeamSlug == teamSlug
+	})
+	if !ok {
+		return nil, fmt.Errorf("organization member is not on the team (organization=%s, team=%s, member_id=%s): %w", organization, teamSlug, memberId, errNotFound)
+	}
+
 	if memberOrgRole, ok := lo.Find(org.OrgRoleList, func(orgRole apiclient.OrganizationRoleListItem) bool {
 		return orgRole.Id == member.OrgRole
 	}); ok && hasOrgRoleOverwrite(&memberOrgRole, org.OrgRoleList, org.TeamRoleList) {
@@ -150,14 +158,16 @@ func (r *TeamMemberResource) getEffectiveTeamRole(ctx context.Context, organizat
 		}
 	}
 
-	if teamRoleId, ok := lo.Find(member.TeamRoles, func(teamRole apiclient.TeamRole) bool {
-		return teamRole.TeamSlug == teamSlug
-	}); ok && teamRoleId.Role.IsSpecified() && !teamRoleId.Role.IsNull() {
+	if memberTeamRole.Role.IsSpecified() && !memberTeamRole.Role.IsNull() {
 		if teamRole, ok := lo.Find(org.TeamRoleList, func(teamRole apiclient.TeamRoleListItem) bool {
-			return teamRole.Id == teamRoleId.Role.MustGet()
+			return teamRole.Id == memberTeamRole.Role.MustGet()
 		}); ok {
 			return &teamRole.Id, nil
 		}
+	}
+
+	if len(member.TeamRoleList) == 0 {
+		return nil, fmt.Errorf("unable to determine team role, got no team roles (organization=%s, member_id=%s)", organization, memberId)
 	}
 
 	return &member.TeamRoleList[0].Id, nil
@@ -202,6 +212,22 @@ func (r *TeamMemberResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
+	// The member is on the team now, so save it before the steps below can fail. Otherwise Terraform loses track of it.
+	if err := data.Fill(
+		data.Organization.ValueString(),
+		data.Team.ValueString(),
+		data.MemberId.ValueString(),
+		data.Role.ValueStringPointer(),
+		nil,
+	); err != nil {
+		resp.Diagnostics.Append(diagutils.NewFillError(err))
+		return
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	if !data.Role.IsNull() {
 		_, err = r.updateRole(ctx, data.Organization.ValueString(), data.MemberId.ValueString(), data.Team.ValueString(), data.Role.ValueString())
 		if err != nil {
@@ -213,7 +239,6 @@ func (r *TeamMemberResource) Create(ctx context.Context, req resource.CreateRequ
 	effectiveRole, err := r.getEffectiveTeamRole(ctx, data.Organization.ValueString(), data.MemberId.ValueString(), data.Team.ValueString())
 	if err != nil {
 		resp.Diagnostics.Append(diagutils.NewClientError("create", err))
-		resp.State.RemoveResource(ctx)
 		return
 	}
 
@@ -222,7 +247,7 @@ func (r *TeamMemberResource) Create(ctx context.Context, req resource.CreateRequ
 		data.Team.ValueString(),
 		data.MemberId.ValueString(),
 		data.Role.ValueStringPointer(),
-		*effectiveRole,
+		effectiveRole,
 	); err != nil {
 		resp.Diagnostics.Append(diagutils.NewFillError(err))
 		return
@@ -257,7 +282,7 @@ func (r *TeamMemberResource) Read(ctx context.Context, req resource.ReadRequest,
 		data.Team.ValueString(),
 		data.MemberId.ValueString(),
 		data.Role.ValueStringPointer(),
-		*effectiveRole,
+		effectiveRole,
 	); err != nil {
 		resp.Diagnostics.Append(diagutils.NewFillError(err))
 		return
@@ -288,7 +313,6 @@ func (r *TeamMemberResource) Update(ctx context.Context, req resource.UpdateRequ
 		effectiveRole, err := r.getEffectiveTeamRole(ctx, plan.Organization.ValueString(), plan.MemberId.ValueString(), plan.Team.ValueString())
 		if err != nil {
 			resp.Diagnostics.Append(diagutils.NewClientError("update", err))
-			resp.State.RemoveResource(ctx)
 			return
 		}
 
@@ -297,7 +321,7 @@ func (r *TeamMemberResource) Update(ctx context.Context, req resource.UpdateRequ
 			plan.Team.ValueString(),
 			plan.MemberId.ValueString(),
 			plan.Role.ValueStringPointer(),
-			*effectiveRole,
+			effectiveRole,
 		); err != nil {
 			resp.Diagnostics.Append(diagutils.NewFillError(err))
 			return
