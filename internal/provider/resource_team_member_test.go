@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -87,9 +88,11 @@ func TestAccTeamMemberResource_teamDeletedOutOfBand(t *testing.T) {
 				Config:  testAccTeamMemberConfig_minimumPriority(team, memberEmail, "member", "contributor"),
 				Destroy: true,
 				PreConfig: func() {
-					_, err := acctest.SharedClient.Teams.Delete(context.Background(), acctest.TestOrganization, team)
+					httpResp, err := acctest.SharedApiClient.DeleteOrganizationTeamWithResponse(context.Background(), acctest.TestOrganization, team)
 					if err != nil {
 						t.Fatalf("failed to delete team out-of-band: %s", err)
+					} else if httpResp.StatusCode() != http.StatusNoContent {
+						t.Fatalf("failed to delete team out-of-band, got status code %d: %s", httpResp.StatusCode(), httpResp.Body)
 					}
 				},
 			},
