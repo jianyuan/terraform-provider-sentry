@@ -48,7 +48,7 @@ func (d *ProjectIssueStreamMonitorDataSource) read(ctx context.Context, data *Pr
 	if len(*listHttpResp.JSON200) == 0 {
 		diags.AddError("Client Error", "Unable to read monitors, no monitors found")
 		return
-	} else if len(*listHttpResp.JSON200) > 1 && !data.First.IsKnown() && !data.First.ValueBool() {
+	} else if len(*listHttpResp.JSON200) > 1 && !data.First.ValueBool() {
 		diags.AddError("Client Error", "Multiple monitors found, please set the `first` attribute to `true`.")
 		return
 	}
